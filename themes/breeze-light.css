@@ -1,0 +1,10 @@
+/* Colors come from KDE's BreezeLight.colors. */
+
+:root {
+  --background: #eff0f1;
+  --field: #ffffff;
+  --border: #bcbebf;
+  --text: #232629;
+  --muted: #707d8a;
+  --shadow: rgba(0, 0, 0, 0.3);
+}

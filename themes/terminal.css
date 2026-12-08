@@ -1,0 +1,27 @@
+/* One line of text per item, without icons. */
+
+:root {
+  --accent: #8ae234;
+  --background: #0b0f0bf2;
+  --border: var(--accent);
+  --text: #d3e8d3;
+  --muted: #6b8f6b;
+}
+
+window { width: 760px; padding: 12px; border-radius: 0; font-family: monospace; }
+
+input { height: 28px; background: none; border: none; }
+input::before { content: "$"; color: var(--accent); }
+
+list { rows: 16; }
+row { height: 24px; border: none; border-radius: 0; }
+row::before { content: ">"; opacity: 0; }
+row:selected { background: var(--accent); color: #0b0f0b; }
+row:selected::before { opacity: 1; }
+
+icon { display: none; }
+text { flex-direction: row; align-items: center; gap: 16px; }
+title { flex-shrink: 0; max-width: 60%; }
+row:selected title { font-weight: bold; }
+subtitle { flex-grow: 1; text-align: right; }
+row:selected subtitle, row:selected mode { color: #0b0f0b; }

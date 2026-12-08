@@ -1,0 +1,76 @@
+# Contributing
+
+## Build and test
+
+```
+cargo test
+cargo build --release --bins --examples && tests/e2e.sh
+```
+
+`tests/e2e.sh` opens rofinq in a hidden KWin, types and clicks, and checks what
+happens. It has its own D-Bus and home directory, so it never touches your desktop. It
+needs `kwin`, `kdialog`, `spectacle` and `wl-clipboard`, and takes about a minute.
+
+- `tests/e2e.sh <folder>` also saves screenshots.
+- `SCALE=1.5 tests/e2e.sh` tests a scaled screen.
+
+Before a commit, run `cargo fmt` and `cargo clippy --all-targets`. After a change to
+how things look, run `docs/images.sh` to update the pictures.
+
+## How it works
+
+Every start is a new process:
+
+1. `instance.rs` checks whether rofinq is already open. If so, it passes the modes on
+   and exits.
+2. `main.rs` reads items and fonts in threads, while `overlay.rs` asks the compositor
+   for a surface.
+3. `overlay.rs` handles input until the user is done. `session.rs` decides what a key
+   does, and `render.rs` draws each frame on the CPU.
+4. The window closes first. Then the action runs, so that the new window gets focus.
+
+| File | |
+|---|---|
+| `main.rs` | Command line and startup |
+| `instance.rs` | Only one open window at a time |
+| `overlay.rs` | Wayland: surfaces, keyboard, mouse, clipboard |
+| `session.rs` | Search text, selection, and what keys do |
+| `modes/` | `window`, `drun` and `run`: their items and actions |
+| `windows.rs` | Lists, focuses and closes windows through KWin |
+| `desktop.rs`, `launch.rs` | Reads desktop files, starts programs |
+| `matcher.rs`, `history.rs` | Search ranking, and how often things are used |
+| `config.rs`, `template.rs` | `config.toml`, and placeholders in commands |
+| `css.rs`, `theme.rs` | The CSS subset, finding themes, `theme preview` |
+| `render.rs`, `text.rs`, `icons.rs` | Layout and drawing, fonts, icon themes |
+| `kde.rs` | Reads Plasma's settings |
+
+## Rules
+
+- **Opening has to stay fast.** Check with `ROFINQ_TIMING=1`. Never read all installed
+  fonts or icons.
+- **Mistakes never lock the user out.** A broken config or theme falls back to the
+  default and shows the error.
+- **Window titles are untrusted.** They must never reach a shell or be split into
+  several arguments.
+- **Arguments say what to show, the config says how it looks and behaves.**
+
+## Add things
+
+- **A mode:** implement `Mode` in `modes/`, and add it to `NAMES`, `CLASSES`, `label`
+  and `create` in `modes/mod.rs`. Give it sample items in `theme.rs`, and document it.
+- **A CSS property:** add it to `set` in `css.rs`, and to `docs/theming.md`.
+
+## Release
+
+1. Set the new `version` in `Cargo.toml`, run `cargo build` to update `Cargo.lock`, and
+   commit both.
+2. Tag that commit with the same version, and push both:
+
+   ```
+   git tag v1.2.3
+   git push origin main v1.2.3
+   ```
+
+GitHub then builds rofinq and publishes a release with the download. A tag such as
+`v1.2.3-beta.1` becomes a pre-release. To try the build without a release, start the
+Release workflow by hand on the Actions page.

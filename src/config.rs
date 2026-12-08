@@ -1,0 +1,229 @@
+//! `~/.config/rofinq/config.toml`, re-read every time the overlay opens.
+
+use std::collections::BTreeMap;
+use std::ffi::OsString;
+use std::path::PathBuf;
+
+use anyhow::{Context, Result, bail};
+use serde::Deserialize;
+
+use crate::modes::{self, Mode};
+use crate::{template, theme};
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Config {
+    /// A built-in theme, the name of a file in `~/.config/rofinq/themes`, or a path.
+    pub theme: String,
+    /// Plasma's icon theme if not set.
+    pub icon_theme: Option<String>,
+    /// Command that runs its arguments in a terminal, such as `["konsole", "-e"]`.
+    pub terminal: Option<Vec<String>>,
+    /// Directories to search for programs, besides the session's `$PATH`.
+    extra_path: Vec<String>,
+    /// Mode name -> key -> action.
+    keys: BTreeMap<String, BTreeMap<String, KeySetting>>,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            theme: theme::DEFAULT.into(),
+            icon_theme: None,
+            terminal: None,
+            extra_path: vec!["~/.local/bin".into()],
+            keys: BTreeMap::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(untagged, expecting = "expected an action name or { exec = \"command\" }")]
+enum KeySetting {
+    Action(String),
+    Custom(Custom),
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Custom {
+    exec: String,
+    /// Shown in the legend. The name of the program if not set.
+    label: Option<String>,
+}
+
+/// What a key does.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Action {
+    /// One of the mode's own actions.
+    Mode(String),
+    /// A custom command. Its arguments can contain placeholders.
+    Exec { command: Vec<String>, label: String },
+}
+
+pub type Keys = BTreeMap<String, Action>;
+
+impl Config {
+    pub fn load() -> Result<Self> {
+        let path = xdg_dir("XDG_CONFIG_HOME", ".config")?.join("rofinq/config.toml");
+        match std::fs::read_to_string(&path) {
+            Ok(text) => Self::parse(&text).with_context(|| path.display().to_string()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
+            Err(e) => Err(e).with_context(|| path.display().to_string()),
+        }
+    }
+
+    fn parse(text: &str) -> Result<Self> {
+        let config: Self = toml::from_str(text)?;
+        if config.terminal.as_ref().is_some_and(Vec::is_empty) {
+            bail!("`terminal` is empty");
+        }
+        if let Some(mode) = config.keys.keys().find(|mode| !modes::NAMES.contains(&mode.as_str())) {
+            bail!("[keys.{mode}]: unknown mode, use one of {:?}", modes::NAMES);
+        }
+        Ok(config)
+    }
+
+    /// The default keys of a mode, overridden by the configured ones.
+    pub fn keys(&self, mode: &dyn Mode) -> Result<Keys> {
+        let defaults = mode.default_keys().iter();
+        let mut keys: Keys = defaults
+            .map(|(key, action)| (key.to_string(), Action::Mode(action.to_string())))
+            .collect();
+        for (key, setting) in self.keys.get(mode.name()).into_iter().flatten() {
+            let context = || format!("[keys.{}] {key}", mode.name());
+            let normalized = normalize_key(key).with_context(context)?;
+            match Action::new(setting, mode).with_context(context)? {
+                Some(action) => keys.insert(normalized, action),
+                None => keys.remove(&normalized),
+            };
+        }
+        Ok(keys)
+    }
+
+    /// `$PATH` followed by the configured extra directories.
+    pub fn search_path(&self) -> OsString {
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        let mut dirs: Vec<PathBuf> = std::env::split_paths(&path).collect();
+        for dir in self.extra_path.iter().map(|dir| expand_home(dir)) {
+            if !dirs.contains(&dir) {
+                dirs.push(dir);
+            }
+        }
+        std::env::join_paths(dirs).unwrap_or(path)
+    }
+}
+
+impl Action {
+    /// What the legend calls it: `launch-in-terminal` -> `Launch in terminal`.
+    pub fn label(&self) -> String {
+        match self {
+            Self::Mode(name) => {
+                let name = if name == "focus" { "switch" } else { name };
+                name[..1].to_uppercase() + &name[1..].replace('-', " ")
+            }
+            Self::Exec { label, .. } => label.clone(),
+        }
+    }
+
+    /// `None` means that the key is turned off.
+    fn new(setting: &KeySetting, mode: &dyn Mode) -> Result<Option<Self>> {
+        match setting {
+            KeySetting::Action(name) if name == "none" => Ok(None),
+            KeySetting::Action(name) if mode.actions().contains(&name.as_str()) => {
+                Ok(Some(Self::Mode(name.clone())))
+            }
+            KeySetting::Action(name) => {
+                bail!("unknown action {name:?}, use one of {:?}", mode.actions())
+            }
+            KeySetting::Custom(Custom { exec, label }) => {
+                let command = template::split(exec)?;
+                let known = mode.placeholders();
+                for argument in &command {
+                    template::fill(argument, |name| known.contains(&name).then(String::new))
+                        .with_context(|| format!("placeholders here are {known:?}"))?;
+                }
+                let program = command[0].rsplit('/').next().unwrap_or_default();
+                let label = label.clone().unwrap_or_else(|| program.to_owned());
+                Ok(Some(Self::Exec { command, label }))
+            }
+        }
+    }
+}
+
+/// Replaces a leading `~/`.
+pub fn expand_home(path: &str) -> PathBuf {
+    match (path.strip_prefix("~/"), std::env::var_os("HOME")) {
+        (Some(rest), Some(home)) => PathBuf::from(home).join(rest),
+        _ => path.into(),
+    }
+}
+
+/// Puts modifiers in the order that `key_name` in overlay.rs uses: `shift+ctrl+x` -> `Ctrl+Shift+X`.
+fn normalize_key(key: &str) -> Result<String> {
+    const MODIFIERS: [&str; 4] = ["Ctrl", "Alt", "Shift", "Meta"];
+    const NAMED: [&str; 12] = [
+        "Enter",
+        "Tab",
+        "Space",
+        "Delete",
+        "Backspace",
+        "Insert",
+        "Home",
+        "End",
+        "PageUp",
+        "PageDown",
+        "Left",
+        "Right",
+    ];
+    let mut parts: Vec<&str> = key.split('+').map(str::trim).collect();
+    let name = parts.pop().unwrap_or_default();
+    if let Some(bad) = parts.iter().find(|p| !MODIFIERS.iter().any(|m| m.eq_ignore_ascii_case(p))) {
+        bail!("{key:?}: unknown modifier {bad:?}, use one of {MODIFIERS:?}");
+    }
+    let function_key = || {
+        let number: u8 = name.strip_prefix(['F', 'f'])?.parse().ok()?;
+        (1..=12).contains(&number).then(|| format!("F{number}"))
+    };
+    let name = if let Some(named) = NAMED.iter().find(|n| n.eq_ignore_ascii_case(name)) {
+        named.to_string()
+    } else if name.len() == 1 && name.as_bytes()[0].is_ascii_alphanumeric() {
+        if !parts.iter().any(|p| !p.eq_ignore_ascii_case("Shift")) {
+            bail!("{key:?}: letters and digits need Ctrl, Alt or Meta, or you could not type them");
+        }
+        name.to_ascii_uppercase()
+    } else if let Some(name) = function_key() {
+        name
+    } else {
+        bail!("{key:?}: unknown key, use a letter, a digit, F1-F12 or one of {NAMED:?}");
+    };
+    let mut normalized: Vec<&str> =
+        MODIFIERS.into_iter().filter(|m| parts.iter().any(|p| m.eq_ignore_ascii_case(p))).collect();
+    normalized.push(&name);
+    Ok(normalized.join("+"))
+}
+
+/// An XDG base directory, or its default below `$HOME`.
+pub fn xdg_dir(variable: &str, default: &str) -> Result<PathBuf> {
+    match std::env::var_os(variable).filter(|v| !v.is_empty()) {
+        Some(dir) => Ok(dir.into()),
+        None => {
+            Ok(PathBuf::from(std::env::var_os("HOME").context("HOME is not set")?).join(default))
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn normalizes_keys() {
+        assert_eq!(normalize_key("shift+ctrl+x").unwrap(), "Ctrl+Shift+X");
+        assert_eq!(normalize_key("Shift + enter").unwrap(), "Shift+Enter");
+        assert_eq!(normalize_key("f5").unwrap(), "F5");
+        for bad in ["x", "Shift+x", "Hyper+Enter", "F13", "", "Ctrl+"] {
+            assert!(normalize_key(bad).is_err(), "{bad:?}");
+        }
+    }
+}

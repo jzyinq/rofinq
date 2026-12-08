@@ -1,0 +1,98 @@
+# rofinq
+
+A fast window switcher and application launcher for KDE Plasma on Wayland, themed
+with CSS.
+
+![Open windows and applications in one list](docs/images/breeze-dark.png)
+
+- **Any key can do anything.** Enter switches to a window and Shift+Delete closes it.
+  Add your own keys and commands, and a legend shows what works on the selected row.
+- **One list for everything.** `rofinq window drun` finds open windows and
+  applications together.
+- **Themes are a few lines of CSS**, with a preview command that needs no desktop.
+  Easy for you, and for coding agents.
+- **Light.** One 5 MB program that opens in about 20 ms, uses about 11 MB while it is
+  open, and exits when you are done. There is no background process.
+
+It is inspired by [rofi](https://github.com/davatorium/rofi), but shares no code or
+configuration with it.
+
+## Install
+
+You need Plasma 6 on Wayland, with fontconfig and libxkbcommon, which Plasma already
+brings along.
+
+**Download:** get the `.tar.gz` from the
+[releases](https://github.com/jzyinq/rofinq/releases) and put the `rofinq` in it into
+`~/.local/bin`. It is built for x86_64 and needs glibc 2.39 or newer.
+
+**Or build it** with Rust 1.89 or newer and `pkg-config`. This puts it into
+`~/.cargo/bin`:
+
+```
+cargo install --locked --git https://github.com/jzyinq/rofinq
+```
+
+Then give it a key: in **System Settings > Keyboard > Shortcuts**, choose
+**Add New > Command or Script**, and enter the full path, such as
+`/home/you/.local/bin/rofinq window drun`.
+
+## Use
+
+```
+rofinq window        switch windows
+rofinq drun          launch applications
+rofinq run           run a command, with arguments if you like
+rofinq window drun   several modes in one list, in this order
+```
+
+Start typing to search. Running the same command again closes rofinq, and a
+different one switches the open list.
+
+| Key | |
+|---|---|
+| Enter | Switch to the window, launch the application or run the command |
+| Shift+Enter | Launch or run it in a terminal |
+| Shift+Delete | Close the window |
+| Up, Down, Page Up, Page Down, Tab | Move the selection |
+| Escape, or a click outside | Close rofinq |
+
+The window switcher starts on the previous window, so Enter alone takes you back.
+Applications and commands that you use often move up.
+
+## Make it yours
+
+```toml
+# ~/.config/rofinq/config.toml
+theme = "mine"
+
+[keys.window]
+"Ctrl+K" = { exec = "kill -9 {pid}", label = "Kill" }
+```
+
+```css
+/* ~/.config/rofinq/themes/mine.css */
+:root { --accent: #ff5555; }
+window { border-radius: 16px; }
+```
+
+- [Configuration](docs/configuration.md): settings, keys and custom commands
+- [Theming](docs/theming.md): how to make a theme, with a full reference
+- [Contributing](CONTRIBUTING.md): how the code is organized and tested
+
+| `breeze-light` | `terminal` | [`grid.css`](docs/examples/grid.css) |
+|---|---|---|
+| ![Light theme](docs/images/breeze-light.png) | ![Green text on black](docs/images/terminal.png) | ![Big icons in a grid](docs/images/grid.png) |
+
+## Limits
+
+- Switching windows only works on KDE Plasma, because it uses a KWin protocol. The
+  other modes may work on other Wayland desktops, but that is untested.
+- Windows are listed from top to bottom, which is usually the order you used them in.
+  Minimized and "keep above" windows can be out of place.
+- The search field does not support input methods, such as those for Chinese or
+  Japanese.
+
+## License
+
+[MIT](LICENSE)

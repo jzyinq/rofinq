@@ -1,0 +1,31 @@
+[package]
+name = "rofinq"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+license = "MIT"
+repository = "https://github.com/jzyinq/rofinq"
+description = "A fast window switcher and application launcher for KDE Plasma on Wayland, themed with CSS"
+
+[dependencies]
+anyhow = "1.0.105"
+cosmic-text = { version = "0.19.0", default-features = false, features = ["std", "swash"] }
+memmap2 = "0.9.12"
+nucleo-matcher = "0.3.1"
+resvg = { version = "0.51.0", default-features = false }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.157"
+shlex = "2.0.1"
+smithay-client-toolkit = "0.21.1"
+taffy = { version = "0.16.1", default-features = false, features = ["std", "flexbox", "taffy_tree"] }
+tiny-skia = { version = "0.12.0", default-features = false, features = ["std", "simd", "png-format"] }
+toml = "1.2.3"
+unicode-script = "0.5"
+wayland-client = "0.31.15"
+wayland-protocols-plasma = { version = "0.3.12", features = ["client"] }
+yeslogic-fontconfig-sys = "6.0.2"
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+strip = true
