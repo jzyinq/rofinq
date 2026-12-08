@@ -18,7 +18,7 @@ mod windows;
 
 use std::io::{IsTerminal, Read};
 use std::process::Command;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, anyhow, bail};
 use wayland_client::Connection;
@@ -120,7 +120,18 @@ fn relaunch(arguments: &[&str]) -> Result<()> {
 
 /// Usually nobody sees what rofinq prints.
 fn notify(error: &str) {
-    let _ = Command::new("notify-send").args(["--app-name=rofinq", "--", "rofinq", error]).spawn();
+    let mut command = Command::new("notify-send");
+    let Ok(mut child) = command.args(["--app-name=rofinq", "--", "rofinq", error]).spawn() else {
+        return;
+    };
+    // systemd may stop it together with rofinq, so give it time to finish. But
+    // without a notification service it would take very long.
+    for _ in 0..50 {
+        if child.try_wait().is_ok_and(|status| status.is_some()) {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
 }
 
 /// Returns whether the user chose something.

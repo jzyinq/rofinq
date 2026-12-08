@@ -82,6 +82,14 @@ keys meta_l+u; keys a l p ret
 check "search and focus" Alpha "$(current)"
 keys meta_l+u; keys esc
 check "Escape keeps the current window" Alpha "$(current)"
+keys meta_l+h
+check "a minimized window stays in the list" 3 "$(windows | wc -l)"
+keys meta_l+u; keys a l p ret
+check "and comes back" Alpha "$(current)"
+keys meta_l+shift+pgdn; sleep 1; keys meta_l+pgup; sleep 1
+keys meta_l+u; keys a l p ret; sleep 1
+check "a window on another workspace gets the focus" Alpha "$(current)"
+keys meta_l+shift+pgup; sleep 1
 keys meta_l+u; keys g a m shift+delete
 check "Shift+Delete closes a window" "Alpha Beta" "$(windows | paste -sd' ')"
 keys meta_l+j; keys z z p ret; sleep 1.5; shot launched

@@ -104,10 +104,16 @@ window { border-radius: 16px; }
 |---|---|---|
 | ![Light theme](docs/images/breeze-light.png) | ![Green text on black](docs/images/terminal.png) | ![Big icons in a grid](docs/images/grid.png) |
 
+## Desktops
+
+| | `drun`, `run`, `stdin`, your own modes | `window` |
+|---|---|---|
+| KDE Plasma 6 | Yes | Yes |
+| [GNOME 50](docs/gnome.md), such as Ubuntu 26.04 | Yes | With an extension that rofinq installs |
+| Others on Wayland | Untested. They may work | No |
+
 ## Limits
 
-- Switching windows only works on KDE Plasma and GNOME. The other modes may work on
-  other Wayland desktops, but that is untested.
 - On Plasma, windows are listed from top to bottom, which is usually the order you used them in.
   Minimized and "keep above" windows can be out of place.
 - The search field does not support input methods, such as those for Chinese or

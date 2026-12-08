@@ -38,8 +38,8 @@ fn send<T: DeserializeOwned>(request: &[&str]) -> Result<T> {
         .context("running busctl")?;
     if !output.status.success() {
         bail!(
-            "on GNOME, this needs an extension. \
-             Run `rofinq install-gnome-extension`, then log out and in again."
+            "run `rofinq install-gnome-extension`, then log out and in again. \
+             GNOME only shows windows to extensions."
         );
     }
     let reply: Reply<T> = serde_json::from_slice(&output.stdout)?;
