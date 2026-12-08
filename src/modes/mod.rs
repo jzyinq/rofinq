@@ -1,61 +1,86 @@
+pub mod custom;
 pub mod drun;
 pub mod run;
 pub mod window;
 
-use anyhow::{Result, bail};
+use anyhow::{Context, Result, bail};
 
 use crate::config::Config;
 use crate::history::History;
 
-pub const NAMES: [&str; 3] = ["window", "drun", "run"];
+pub const NAMES: [&str; 4] = ["window", "drun", "run", STDIN];
+/// Shows what is piped into rofinq.
+pub const STDIN: &str = "stdin";
 /// What themes call several modes in one list.
 pub const COMBI: &str = "combi";
-/// The classes that themes can use.
-pub const CLASSES: [&str; 4] = ["window", "drun", "run", COMBI];
 
-/// Checks the modes to show together. None means the window switcher.
-pub fn parse(names: &[&str]) -> Result<Vec<&'static str>> {
-    let mut modes = Vec::new();
-    for name in names {
-        let Some(mode) = NAMES.iter().find(|n| *n == name) else {
-            bail!("unknown mode {name:?}, use one or more of {NAMES:?}");
-        };
-        if modes.contains(mode) {
-            bail!("{name} is there twice");
+/// `run` can match thousands of programs, and nobody scrolls that far.
+pub const MAX_ITEMS: usize = 1000;
+
+/// What to show, from the command line.
+#[derive(Debug, Clone, Default)]
+pub struct Request {
+    pub modes: Vec<String>,
+    pub prompt: Option<String>,
+    /// The items for `stdin`.
+    pub input: String,
+}
+
+impl Request {
+    /// Without any mode, this is the window switcher.
+    pub fn parse(arguments: &[&str], config: &Config) -> Result<Self> {
+        let mut request = Self::default();
+        let mut arguments = arguments.iter();
+        while let Some(argument) = arguments.next() {
+            if *argument == "--prompt" {
+                let prompt = arguments.next().context("--prompt needs a text")?;
+                request.prompt = Some(prompt.to_string());
+            } else if argument.starts_with('-') {
+                bail!("unknown option {argument}");
+            } else if request.modes.iter().any(|mode| mode == argument) {
+                bail!("{argument} is there twice");
+            } else if !config.modes().contains(argument) {
+                bail!("unknown mode {argument:?}, use one or more of {:?}", config.modes());
+            } else {
+                request.modes.push(argument.to_string());
+            }
         }
-        modes.push(*mode);
+        if request.modes.is_empty() {
+            request.modes.push(NAMES[0].to_owned());
+        }
+        Ok(request)
     }
-    Ok(if modes.is_empty() { vec![NAMES[0]] } else { modes })
+
+    pub fn reads_stdin(&self) -> bool {
+        self.modes.iter().any(|mode| mode == STDIN)
+    }
 }
 
 /// One row of the list.
 #[derive(Debug, Clone)]
 pub struct Item {
     /// The name of the mode it belongs to.
-    pub mode: &'static str,
+    pub mode: String,
+    /// What the item is called in a list with several modes.
+    pub label: String,
     pub id: String,
     pub title: String,
     pub subtitle: String,
-    /// A name from the icon theme, or a path.
+    /// A name from the icon theme, or a path. Empty for none.
     pub icon: String,
 }
 
-/// What an item is called in a list with several modes.
-pub fn label(mode: &str) -> &'static str {
-    match mode {
-        "window" => "Window",
-        "drun" => "App",
-        _ => "Command",
-    }
-}
-
 /// Opens a mode and reads its items.
-pub fn create(name: &str, config: &Config) -> Result<Box<dyn Mode>> {
+pub fn create(name: &str, request: &Request, config: &Config) -> Result<Box<dyn Mode>> {
     Ok(match name {
         "window" => Box::new(window::WindowMode::new()?),
         "drun" => Box::new(drun::DrunMode::new()?),
         "run" => Box::new(run::RunMode::new(config)?),
-        _ => bail!("unknown mode {name:?}, use one of {NAMES:?}"),
+        STDIN => Box::new(custom::CustomMode::stdin(&request.input)),
+        _ => {
+            let settings = config.modes.get(name).context("there is no such mode")?;
+            Box::new(custom::CustomMode::new(name, settings, config)?)
+        }
     })
 }
 
@@ -66,9 +91,9 @@ fn habit_bonus(history: &History, id: &str) -> u32 {
 
 /// A source of items and what can be done with them.
 pub trait Mode: Send {
-    fn name(&self) -> &'static str;
+    fn name(&self) -> &str;
     /// Search box placeholder.
-    fn prompt(&self) -> &'static str;
+    fn prompt(&self) -> &str;
     /// Names usable in the config.
     fn actions(&self) -> &'static [&'static str];
     /// Key and action pairs. Keys are written as `normalize_key` returns them.

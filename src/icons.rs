@@ -8,8 +8,12 @@ use tiny_skia::{FilterQuality, Pixmap, PixmapPaint, Transform};
 
 use crate::config::xdg_dir;
 
-/// Shown for items without an icon.
+/// Shown for windows and applications without an icon, and if one does not exist.
 const FALLBACK: &str = "application-x-executable";
+
+pub fn or_fallback(icon: &str) -> String {
+    if icon.is_empty() { FALLBACK } else { icon }.to_owned()
+}
 
 struct Folder {
     path: PathBuf,
@@ -49,8 +53,7 @@ impl Icons {
                 .iter()
                 .map(|name| {
                     scope.spawn(move || {
-                        let named = Some(name.as_str()).filter(|n| !n.is_empty());
-                        let image = named.and_then(|n| draw(&find(themes, n, size)?, size));
+                        let image = find(themes, name, size).and_then(|path| draw(&path, size));
                         image.or_else(|| draw(&find(themes, FALLBACK, size)?, size))
                     })
                 })

@@ -4,6 +4,7 @@ use super::{Item, Mode, habit_bonus};
 use crate::config::Config;
 use crate::desktop::{self, App};
 use crate::history::History;
+use crate::icons;
 use crate::launch::Launch;
 use crate::matcher::Matcher;
 
@@ -15,11 +16,11 @@ pub struct DrunMode {
 }
 
 impl Mode for DrunMode {
-    fn name(&self) -> &'static str {
+    fn name(&self) -> &str {
         "drun"
     }
 
-    fn prompt(&self) -> &'static str {
+    fn prompt(&self) -> &str {
         "Launch application…"
     }
 
@@ -54,11 +55,12 @@ impl Mode for DrunMode {
             .into_iter()
             .map(|(score, app)| {
                 let item = Item {
-                    mode: self.name(),
+                    mode: self.name().to_owned(),
+                    label: "App".to_owned(),
                     id: app.id.clone(),
                     title: app.name.clone(),
                     subtitle: app.description.clone(),
-                    icon: app.icon.clone(),
+                    icon: icons::or_fallback(&app.icon),
                 };
                 (score, item)
             })

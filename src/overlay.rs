@@ -58,9 +58,6 @@ use crate::session::{Outcome, Session};
 /// Pasting more than this into a search field is a mistake.
 const MAX_PASTE: u64 = 4096;
 
-/// Opens other modes.
-type Switch = Box<dyn Fn(&[&str]) -> Result<Session>>;
-
 struct Overlay {
     connection: Connection,
     loop_handle: LoopHandle<'static, Overlay>,
@@ -84,7 +81,6 @@ struct Overlay {
 
     renderer: Renderer,
     session: Session,
-    switch: Switch,
     /// Logical size of the screen, once known.
     size: Option<(u32, u32)>,
     scale: f32,
@@ -105,8 +101,8 @@ struct Overlay {
 pub fn run(
     connection: Connection,
     listener: UnixListener,
+    shows: String,
     prepare: impl FnOnce() -> Result<(Renderer, Session)>,
-    switch: Switch,
     started: Instant,
 ) -> Result<(Session, Option<String>)> {
     let (globals, queue) = registry_queue_init(&connection)?;
@@ -141,23 +137,17 @@ pub fn run(
         .map_err(|e| anyhow::anyhow!("{e}"))?;
     listener.set_nonblocking(true)?;
     handle
-        .insert_source(Generic::new(listener, Interest::READ, Mode::Level), |_, listener, state| {
-            if let Ok((stream, _)) = listener.accept() {
-                let current = state.session.modes();
-                match instance::receive(stream) {
-                    Some(modes) if modes == current => state.done = Some(None),
-                    Some(modes) => match (state.switch)(&modes) {
-                        Ok(session) => {
-                            state.session = session;
-                            state.redraw = true;
-                        }
-                        Err(e) => state.failure = Some(e),
-                    },
-                    None => {}
+        .insert_source(
+            Generic::new(listener, Interest::READ, Mode::Level),
+            move |_, listener, state| {
+                if let Ok((stream, _)) = listener.accept()
+                    && instance::answer(stream, &shows).is_ok()
+                {
+                    state.done = Some(None);
                 }
-            }
-            Ok(PostAction::Continue)
-        })
+                Ok(PostAction::Continue)
+            },
+        )
         .map_err(|e| anyhow::anyhow!("{e}"))?;
     let (pasted, receiver) = channel::channel::<String>();
     handle
@@ -193,7 +183,6 @@ pub fn run(
         modifiers: Modifiers::default(),
         renderer,
         session,
-        switch,
         size: None,
         scale: 1.0,
         frame: None,

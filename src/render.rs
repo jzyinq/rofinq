@@ -419,7 +419,8 @@ impl Builder<'_> {
         selected: bool,
     ) -> NodeId {
         let element = |name| Element { name, ..Default::default() };
-        let row_path = [list[0], list[1], Element { selected, class: item.mode, ..element("row") }];
+        let row_path =
+            [list[0], list[1], Element { selected, class: &item.mode, ..element("row") }];
         let mut row_style = self.sheet.style(&row_path, Some(list_style), self.scale);
         row_style.layout.flex_grow = 1.0;
         row_style.layout.flex_basis = Dimension::length(0.0);
@@ -441,11 +442,11 @@ impl Builder<'_> {
             lines.push(self.leaf(tree, style, content));
         }
         let text = self.container(tree, &text_path, text_style, lines, None);
-        let mut children = vec![icon, text];
+        let mut children = if item.icon.is_empty() { vec![text] } else { vec![icon, text] };
         if list[0].class == modes::COMBI {
             let path = [row_path[0], row_path[1], row_path[2], element("mode")];
             let style = self.sheet.style(&path, Some(&row_style), self.scale);
-            let text = modes::label(item.mode).to_owned();
+            let text = item.label.clone();
             children.push(self.leaf(
                 tree,
                 style,

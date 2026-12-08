@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use tiny_skia::{
     Color, GradientStop, LinearGradient, Paint, Pixmap, PixmapPaint, Point, Rect, SpreadMode,
     Transform,
@@ -22,14 +22,15 @@ const BUILT_IN: [(&str, &str); 3] = [
     ("terminal", include_str!("../themes/terminal.css")),
 ];
 
-/// Loads a theme by name or, if it contains a `/` or ends in `.css`, by path.
-pub fn load(theme: &str) -> Result<Stylesheet> {
+/// Loads a theme by name or, if it contains a `/` or ends in `.css`, by path. The
+/// config defines which classes exist.
+pub fn load(theme: &str, config: &Config) -> Result<Stylesheet> {
     let base = ("breeze-dark.css", BUILT_IN[0].1);
     let path = path(theme)?;
     let text = match std::fs::read_to_string(&path) {
         Ok(text) => text,
         Err(e) => match BUILT_IN.iter().find(|(name, _)| *name == theme) {
-            Some((DEFAULT, _)) => return Stylesheet::parse(&[base], &modes::CLASSES),
+            Some((DEFAULT, _)) => return Stylesheet::parse(&[base], &config.classes()),
             Some((_, text)) => text.to_string(),
             None => {
                 let names = BUILT_IN.map(|(name, _)| name);
@@ -39,7 +40,7 @@ pub fn load(theme: &str) -> Result<Stylesheet> {
             }
         },
     };
-    Stylesheet::parse(&[base, (&path.display().to_string(), &text)], &modes::CLASSES)
+    Stylesheet::parse(&[base, (&path.display().to_string(), &text)], &config.classes())
 }
 
 fn path(theme: &str) -> Result<PathBuf> {
@@ -50,13 +51,13 @@ fn path(theme: &str) -> Result<PathBuf> {
     Ok(dir.join(format!("{theme}.css")))
 }
 
-/// A theme, or the default one and what is wrong.
-pub fn load_or_default(theme: &str) -> (Stylesheet, Option<String>) {
-    match load(theme) {
+/// The configured theme, or the default one and what is wrong.
+pub fn load_or_default(config: &Config) -> (Stylesheet, Option<String>) {
+    match load(&config.theme, config) {
         Ok(sheet) => (sheet, None),
         Err(e) => {
             let base = [("breeze-dark.css", BUILT_IN[0].1)];
-            let default = Stylesheet::parse(&base, &modes::CLASSES).expect("there is a test");
+            let default = Stylesheet::parse(&base, &config.classes()).expect("there is a test");
             (default, Some(format!("The theme does not load, so this is the default one. {e:#}")))
         }
     }
@@ -64,12 +65,15 @@ pub fn load_or_default(theme: &str) -> (Stylesheet, Option<String>) {
 
 /// Draws a theme with sample items to a PNG, without needing a desktop.
 pub fn preview(theme: &str, output: &Path, mode: &str, scale: f32) -> Result<()> {
-    let icon_theme = Config::load().ok().and_then(|config| config.icon_theme);
-    let mut renderer = Renderer::new(load(theme)?, Fonts::new(), icon_theme);
+    let config = Config::load()?;
+    if !config.classes().contains(&mode) {
+        bail!("unknown mode {mode:?}, use one of {:?}", config.classes());
+    }
+    let mut renderer = Renderer::new(load(theme, &config)?, Fonts::new(), config.icon_theme);
     let items = sample(mode);
-    let unusual = unusual(items[0].mode);
+    let unusual = unusual(&items[0]);
     // Like the real legend, with a custom command for applications.
-    let hints: &[(&str, &str)] = match items[1].mode {
+    let hints: &[(&str, &str)] = match items[1].mode.as_str() {
         "window" => &[("Enter", "Switch"), ("Shift+Delete", "Close")],
         "drun" => &[("Enter", "Launch"), ("Shift+Enter", "Launch in terminal"), ("Ctrl+E", "Edit")],
         _ => &[("Enter", "Run"), ("Shift+Enter", "Run in terminal")],
@@ -125,9 +129,10 @@ pub fn preview(theme: &str, output: &Path, mode: &str, scale: f32) -> Result<()>
     Ok(())
 }
 
-fn item(mode: &'static str, title: &str, subtitle: &str, icon: &str) -> Item {
-    let [id, title, subtitle, icon] = [title, title, subtitle, icon].map(str::to_owned);
-    Item { mode, id, title, subtitle, icon }
+fn item([mode, label]: [&str; 2], title: &str, subtitle: &str, icon: &str) -> Item {
+    let [mode, label, id] = [mode, label, title].map(str::to_owned);
+    let [title, subtitle, icon] = [title, subtitle, icon].map(str::to_owned);
+    Item { mode, label, id, title, subtitle, icon }
 }
 
 /// A desktop like many others. The pictures in the documentation show it.
@@ -157,24 +162,28 @@ fn sample(mode: &str) -> Vec<Item> {
         ("Help", "Help Center", "help-browser"),
     ];
     let programs = ["htop", "ls", "cargo build --release", "ssh server", "vim", "git", "make"];
-    let windows = windows.map(|(title, app, icon)| item("window", title, app, icon)).into_iter();
-    let apps = apps.map(|(title, about, icon)| item("drun", title, about, icon)).into_iter();
+    let windows =
+        windows.map(|(title, app, icon)| item(["window", "Window"], title, app, icon)).into_iter();
+    let apps =
+        apps.map(|(title, about, icon)| item(["drun", "App"], title, about, icon)).into_iter();
     match mode {
         "window" => windows.collect(),
         "drun" => apps.collect(),
         "run" => programs
-            .map(|program| item("run", program, "Run command", "utilities-terminal"))
+            .map(|program| item(["run", "Command"], program, "Run command", "utilities-terminal"))
             .into_iter()
             .collect(),
-        _ => windows.chain(apps).collect(),
+        modes::COMBI => windows.chain(apps).collect(),
+        own => apps.map(|app| Item { mode: own.to_owned(), ..app }).collect(),
     }
 }
 
 /// What a theme also has to cope with.
-fn unusual(mode: &'static str) -> Vec<Item> {
+fn unusual(like: &Item) -> Vec<Item> {
+    let mode = [like.mode.as_str(), like.label.as_str()];
     vec![
         item(mode, "No subtitle", "", "kate"),
-        item(mode, "No icon", "Falls back to a generic one", ""),
+        item(mode, "No icon", "Such as a line from a script", ""),
         item(mode, &"A long title ".repeat(12), &"and a long subtitle ".repeat(12), "kwrite"),
         item(mode, "Zażółć 日本語 😀 العربية", "Other scripts", "preferences-desktop-locale"),
     ]
@@ -186,9 +195,10 @@ mod tests {
 
     #[test]
     fn themes_load() {
+        let config = Config::default();
         for (name, _) in BUILT_IN {
-            load(name).unwrap();
+            load(name, &config).unwrap();
         }
-        load(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/examples/grid.css")).unwrap();
+        load(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/examples/grid.css"), &config).unwrap();
     }
 }

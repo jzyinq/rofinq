@@ -9,6 +9,8 @@ with CSS.
   Add your own keys and commands, and a legend shows what works on the selected row.
 - **One list for everything.** `rofinq window drun` finds open windows and
   applications together.
+- **Your own lists.** A few lines of config make a power menu or a list of servers, and
+  scripts can pipe in anything.
 - **Themes are a few lines of CSS**, with a preview command that needs no desktop.
   Easy for you, and for coding agents.
 - **Light.** One 5 MB program that opens in about 20 ms, uses about 11 MB while it is
@@ -44,10 +46,12 @@ rofinq window        switch windows
 rofinq drun          launch applications
 rofinq run           run a command, with arguments if you like
 rofinq window drun   several modes in one list, in this order
+rofinq power         your own list, from the config
+ls | rofinq stdin    choose a line, and print it
 ```
 
 Start typing to search. Running the same command again closes rofinq, and a
-different one switches the open list.
+different one replaces it.
 
 | Key | |
 |---|---|
@@ -68,6 +72,13 @@ theme = "mine"
 
 [keys.window]
 "Ctrl+K" = { exec = "kill -9 {pid}", label = "Kill" }
+
+# rofinq power
+[modes.power]
+items = [
+    { title = "Lock", exec = "loginctl lock-session", icon = "system-lock-screen" },
+    { title = "Suspend", exec = "systemctl suspend", icon = "system-suspend" },
+]
 ```
 
 ```css
@@ -76,7 +87,7 @@ theme = "mine"
 window { border-radius: 16px; }
 ```
 
-- [Configuration](docs/configuration.md): settings, keys and custom commands
+- [Configuration](docs/configuration.md): settings, keys, custom commands and your own modes
 - [Theming](docs/theming.md): how to make a theme, with a full reference
 - [Contributing](CONTRIBUTING.md): how the code is organized and tested
 

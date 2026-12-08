@@ -35,7 +35,7 @@ window
 ├── empty                "No matches", instead of list
 ├── list
 │   └── row              row:selected
-│       ├── icon
+│       ├── icon         not every item of your own modes has one
 │       ├── text
 │       │   ├── title
 │       │   └── subtitle not every item has one
@@ -52,7 +52,7 @@ window
 - `:selected` for the selected row.
 - `window.drun`, `window.window` and `window.run` for one mode, and `window.combi` for
   several in one list:
-  `window.run icon { display: none; }`
+  `window.run icon { display: none; }`. `stdin` and your own modes are classes too
 - `row.window`, `row.drun` and `row.run` for one kind of row in that list:
   `row.window title { font-weight: bold; }`
 - `::before` and `::after` with `content: "text"`, on `window`, `input`, `list`, `row`,

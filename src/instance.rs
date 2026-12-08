@@ -1,5 +1,5 @@
-//! Only one overlay is open at a time. Starting rofinq again closes it, or
-//! switches it to other modes.
+//! Only one overlay is open at a time. Starting rofinq again closes it, and
+//! opens a new one if that was asked to show something else.
 
 use std::fs::{File, TryLockError};
 use std::io::{Read, Write};
@@ -8,6 +8,10 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
+
+/// The answers of an open overlay. It closes in both cases.
+const SAME: u8 = b's';
+const OTHER: u8 = b'o';
 
 /// Held while the overlay is open.
 pub struct Instance {
@@ -22,8 +26,9 @@ fn socket_path() -> Result<PathBuf> {
     Ok(PathBuf::from(dir).join("rofinq.sock"))
 }
 
-/// Becomes the open overlay, or returns `None` after telling the one that is.
-pub fn claim(modes: &[&str]) -> Result<Option<(Instance, UnixListener)>> {
+/// Becomes the open overlay. Returns `None` if one that shows the same was open,
+/// and is now closed.
+pub fn claim(shows: &str) -> Result<Option<(Instance, UnixListener)>> {
     let path = socket_path()?;
     let lock_path = path.with_extension("lock");
     let lock = File::create(&lock_path).with_context(|| lock_path.display().to_string())?;
@@ -40,7 +45,7 @@ pub fn claim(modes: &[&str]) -> Result<Option<(Instance, UnixListener)>> {
             Err(TryLockError::Error(e)) => return Err(e).context("locking"),
         }
         // This fails if the other one is just starting or just closing.
-        if send(&path, modes).is_ok() {
+        if send(&path, shows).is_ok_and(|reply| reply == SAME) {
             return Ok(None);
         }
         if Instant::now() > deadline {
@@ -50,20 +55,21 @@ pub fn claim(modes: &[&str]) -> Result<Option<(Instance, UnixListener)>> {
     }
 }
 
-fn send(path: &PathBuf, modes: &[&str]) -> Result<()> {
+fn send(path: &PathBuf, shows: &str) -> Result<u8> {
     let mut stream = UnixStream::connect(path)?;
     stream.set_read_timeout(Some(Duration::from_secs(1)))?;
-    writeln!(stream, "{}", modes.join(" "))?;
+    stream.write_all(shows.as_bytes())?;
     stream.shutdown(std::net::Shutdown::Write)?;
-    Ok(stream.read_exact(&mut [0])?)
+    let mut reply = [0];
+    stream.read_exact(&mut reply)?;
+    Ok(reply[0])
 }
 
-/// The modes that a second rofinq asks for.
-pub fn receive(mut stream: UnixStream) -> Option<Vec<&'static str>> {
-    stream.set_nonblocking(false).ok()?;
-    stream.set_read_timeout(Some(Duration::from_millis(200))).ok()?;
-    let mut modes = String::new();
-    (&stream).take(100).read_to_string(&mut modes).ok()?;
-    stream.write_all(b"\n").ok()?;
-    crate::modes::parse(&modes.split_whitespace().collect::<Vec<_>>()).ok()
+/// Answers a second rofinq. After this, the overlay has to close.
+pub fn answer(mut stream: UnixStream, shows: &str) -> Result<()> {
+    stream.set_nonblocking(false)?;
+    stream.set_read_timeout(Some(Duration::from_millis(200)))?;
+    let mut wanted = String::new();
+    (&stream).take(10_000).read_to_string(&mut wanted)?;
+    Ok(stream.write_all(&[if wanted == shows { SAME } else { OTHER }])?)
 }

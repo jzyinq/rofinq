@@ -49,6 +49,8 @@ Ctrl, Alt or Meta, or you could not type them.
 A key that you set no longer does what it normally does in the search field, such as
 pasting with Ctrl+V.
 
+Your own modes and `stdin` have the actions `run`, `run-in-terminal` and `print`.
+
 ## Custom commands
 
 A key can run any command with the selected item:
@@ -73,6 +75,7 @@ without one.
 | `window` | `{title}` `{app_id}` `{pid}` `{id}` (KWin's id for the window) |
 | `drun` | `{name}` `{path}` (of the desktop file) `{id}` (its name without `.desktop`) |
 | `run` | `{command}` |
+| your own, `stdin` | `{title}` `{subtitle}` `{value}` |
 
 Write `{{title}}` for a literal `{title}`.
 
@@ -86,6 +89,75 @@ use a shell, and a value always stays a single argument. Two things are up to yo
 - If you need a shell, never put a placeholder inside the script. Pass it as an
   argument: `sh -c 'echo "$1" >> ~/titles' sh {title}`
 
+## Your own modes
+
+A `[modes.<name>]` section adds a mode. Open it with `rofinq <name>`, or together with
+others, such as `rofinq window drun power`. Names consist of a-z, 0-9 and `-`.
+
+### A fixed list
+
+```toml
+[modes.power]
+icon = "system-shutdown"
+items = [
+    { title = "Lock", exec = "loginctl lock-session", icon = "system-lock-screen" },
+    { title = "Suspend", exec = "systemctl suspend" },
+    { title = "Processes", exec = "htop", terminal = true },
+]
+```
+
+### A list from a command
+
+`list` is a command that prints one item per line. It runs in your home folder each
+time the mode opens, and has five seconds. Here, Enter connects to a server from your SSH config:
+
+```toml
+[modes.ssh]
+list = '''sed -n 's/^Host \([^*]*\)$/\1/p' .ssh/config'''
+icon = "network-server"
+
+[keys.ssh]
+"Enter" = { exec = "konsole -e ssh -- {value}", label = "Connect" }
+```
+
+A line is a title, or a JSON object with the same fields as above:
+
+```json
+{"title": "Web server", "subtitle": "10.0.0.5", "value": "admin@10.0.0.5"}
+```
+
+### Reference
+
+| Item | |
+|---|---|
+| `title` | The only one it needs. In `items`, `"Title"` is short for `{ title = "Title" }` |
+| `subtitle`, `icon` | An icon is a name from the icon theme, or a path |
+| `exec` | What Enter runs. Without it, set a command in `[keys.<name>]` |
+| `terminal` | `true` runs `exec` in a terminal |
+| `value` | What `{value}` stands for and `print` prints. The title if not set |
+
+| Mode | |
+|---|---|
+| `items` or `list` | One of them |
+| `icon` | For items without one |
+| `prompt` | The text in the empty search field |
+| `label` | The tag on each row in a list with several modes |
+
+Items keep their order until you search. `exec` and `list` do not go through a shell,
+so use `sh -c` for pipes and variables.
+
+## In scripts
+
+`rofinq stdin` shows the lines that you pipe into it, also as JSON, and prints the one
+you choose. If you close it instead, the exit status is 1.
+
+```sh
+branch=$(git branch --format '%(refname:short)' | rofinq --prompt "Branch?" stdin) || exit
+git switch "$branch"
+```
+
+`--prompt` works with every mode. Use `[keys.stdin]` to add keys.
+
 ## Search
 
 - Every word has to match, in any order.
@@ -93,6 +165,7 @@ use a shell, and a value always stays a single argument. Two things are up to yo
   applications have to contain the words as you type them.
 - With several modes, the first one comes first, unless something else matches much
   better.
+- A list shows up to 1000 items per mode. Type to find the others.
 - Applications and commands that you use often rank higher. A use counts half as much
   after two weeks. To start over, delete `~/.local/state/rofinq`.
 

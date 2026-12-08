@@ -57,7 +57,7 @@ failed=0
 check() { if [ "$2" = "$3" ]; then echo "ok    $1"; else echo "FAIL  $1: expected '$2', got '$3'"; failed=1; fi; }
 current() { "$bin/rofinq" windows | head -1 | cut -f3 | sed 's/ — .*//'; }
 open() { "$bin/rofinq" "$@" 2>> "$tmp/log" & sleep .5; }
-running() { pgrep -cxf "$bin/rofinq (.* )?(window|drun|run)"; }
+running() { pgrep -cxf "$bin/rofinq (.* )?(window|drun|run|power|stdin)"; }
 second() { "$bin/rofinq" windows | sed -n 2p | cut -f3; }
 keys() { "$bin/examples/fakekey" "$@"; sleep .6; }
 shot() { [ -z "$SHOTS" ] || { sleep .3; spectacle -b -n -f -o "$SHOTS/$1.png"; sleep .3; }; }
@@ -139,6 +139,44 @@ check "a single mode switches to several" 0 "$(running)"
 open window drun; open window drun
 check "the same modes again close it" 0 "$(running)"
 check "an unknown mode is an error" 1 "$("$bin/rofinq" window nope 2>&1 | grep -c 'unknown mode "nope"')"
+
+open drun; open window; before=$(second); keys 28
+check "after drun, window still starts on the previous window" "$before" "$(current)"
+
+cat > "$tmp/config/rofinq/config.toml" << 'TOML'
+[modes.power]
+icon = "system-shutdown"
+items = [
+    { title = "Lock", exec = "kdialog --title Locked --msgbox 'a b'" },
+    { title = "Log out", subtitle = "Ends the session", icon = "system-log-out" },
+    "Plain",
+]
+[modes.dynamic]
+list = "printf 'one\\n{\"title\": \"two\", \"subtitle\": \"second\", \"value\": \"2; id\"}\\n'"
+[modes.broken]
+list = "sh -c 'echo oops >&2; exit 1'"
+[keys.dynamic]
+Enter = { exec = "kdialog --title Chosen --msgbox {value}", label = "Choose" }
+TOML
+open power; shot power; keys 38 24 46 28; sleep .7 # loc
+check "a custom mode runs its item" Locked "$(current)"
+open dynamic; shot dynamic; keys 20 17 24 28; sleep .7 # two
+check "a custom mode from a command" "Chosen" "$(current)"
+check "passes the value as one argument" "2; id" "$(tr '\0' '\n' < "/proc/$(pgrep -nx kdialog)/cmdline" | tail -1)"
+open window power; keys 38 24 46 23; keys 14 28; sleep .7 # loc
+check "a custom mode in a list with windows" Locked "$(current)"
+open broken window; shot broken; before=$(second); keys 28
+check "a broken custom mode does not stop the others" "$before" "$(current)"
+
+pick() { { printf 'apple\nbanana\n{"title": "Cherry", "value": "c  3"}\n' | "$bin/rofinq" --prompt "Fruit?" stdin; echo "exit $?"; } > "$tmp/picked" 2>> "$tmp/log" & sleep .5; }
+pick; shot stdin; keys 46 35 18 28 # che
+check "stdin prints the choice" "c  3 exit 0" "$(paste -sd' ' "$tmp/picked")"
+pick; keys 1
+check "stdin reports Escape" "exit 1" "$(cat "$tmp/picked")"
+pick; open window
+check "another mode replaces stdin" "exit 1 1" "$(cat "$tmp/picked") $(running)"
+keys 1
+rm "$tmp/config/rofinq/config.toml"
 
 themes=$tmp/config/rofinq/themes; mkdir -p "$themes"
 echo 'theme = "mine"' > "$tmp/config/rofinq/config.toml"

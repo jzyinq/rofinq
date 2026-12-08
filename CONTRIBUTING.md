@@ -21,8 +21,8 @@ how things look, run `docs/images.sh` to update the pictures.
 
 Every start is a new process:
 
-1. `instance.rs` checks whether rofinq is already open. If so, it passes the modes on
-   and exits.
+1. `instance.rs` checks whether rofinq is already open, and closes that one. If it
+   showed the same, that is all.
 2. `main.rs` reads items and fonts in threads, while `overlay.rs` asks the compositor
    for a surface.
 3. `overlay.rs` handles input until the user is done. `session.rs` decides what a key
@@ -35,7 +35,7 @@ Every start is a new process:
 | `instance.rs` | Only one open window at a time |
 | `overlay.rs` | Wayland: surfaces, keyboard, mouse, clipboard |
 | `session.rs` | Search text, selection, and what keys do |
-| `modes/` | `window`, `drun` and `run`: their items and actions |
+| `modes/` | `window`, `drun`, `run`, and `custom` for `stdin` and modes from the config |
 | `windows.rs` | Lists, focuses and closes windows through KWin |
 | `desktop.rs`, `launch.rs` | Reads desktop files, starts programs |
 | `matcher.rs`, `history.rs` | Search ranking, and how often things are used |
@@ -56,8 +56,8 @@ Every start is a new process:
 
 ## Add things
 
-- **A mode:** implement `Mode` in `modes/`, and add it to `NAMES`, `CLASSES`, `label`
-  and `create` in `modes/mod.rs`. Give it sample items in `theme.rs`, and document it.
+- **A mode:** implement `Mode` in `modes/`, and add it to `NAMES` and `create` in
+  `modes/mod.rs`. Give it sample items in `theme.rs`, and document it.
 - **A CSS property:** add it to `set` in `css.rs`, and to `docs/theming.md`.
 
 ## Release

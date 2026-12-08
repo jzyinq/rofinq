@@ -7,8 +7,12 @@ use std::path::PathBuf;
 use anyhow::{Context, Result, bail};
 use serde::Deserialize;
 
+use crate::modes::custom::Settings;
 use crate::modes::{self, Mode};
 use crate::{template, theme};
+
+/// Names with another meaning on the command line or in themes.
+const RESERVED: [&str; 3] = [modes::COMBI, "theme", "windows"];
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -21,6 +25,8 @@ pub struct Config {
     pub terminal: Option<Vec<String>>,
     /// Directories to search for programs, besides the session's `$PATH`.
     extra_path: Vec<String>,
+    /// The user's own modes.
+    pub modes: BTreeMap<String, Settings>,
     /// Mode name -> key -> action.
     keys: BTreeMap<String, BTreeMap<String, KeySetting>>,
 }
@@ -32,6 +38,7 @@ impl Default for Config {
             icon_theme: None,
             terminal: None,
             extra_path: vec!["~/.local/bin".into()],
+            modes: BTreeMap::new(),
             keys: BTreeMap::new(),
         }
     }
@@ -78,10 +85,33 @@ impl Config {
         if config.terminal.as_ref().is_some_and(Vec::is_empty) {
             bail!("`terminal` is empty");
         }
-        if let Some(mode) = config.keys.keys().find(|mode| !modes::NAMES.contains(&mode.as_str())) {
-            bail!("[keys.{mode}]: unknown mode, use one of {:?}", modes::NAMES);
+        for (name, settings) in &config.modes {
+            let is_plain = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-';
+            if !name.starts_with(|c: char| c.is_ascii_lowercase()) || !name.chars().all(is_plain) {
+                bail!("[modes.{name}]: names consist of a-z, 0-9 and -, and start with a letter");
+            }
+            if modes::NAMES.contains(&name.as_str()) || RESERVED.contains(&name.as_str()) {
+                bail!("[modes.{name}]: rofinq uses this name itself, choose another one");
+            }
+            settings.check().with_context(|| format!("[modes.{name}]"))?;
+        }
+        if let Some(mode) = config.keys.keys().find(|mode| !config.modes().contains(&mode.as_str()))
+        {
+            bail!("[keys.{mode}]: unknown mode, use one of {:?}", config.modes());
         }
         Ok(config)
+    }
+
+    /// The names of all modes.
+    pub fn modes(&self) -> Vec<&str> {
+        modes::NAMES.into_iter().chain(self.modes.keys().map(String::as_str)).collect()
+    }
+
+    /// The classes that themes can use.
+    pub fn classes(&self) -> Vec<&str> {
+        let mut classes = self.modes();
+        classes.push(modes::COMBI);
+        classes
     }
 
     /// The default keys of a mode, overridden by the configured ones.

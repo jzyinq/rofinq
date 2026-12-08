@@ -16,6 +16,7 @@ mod text;
 mod theme;
 mod windows;
 
+use std::io::{IsTerminal, Read};
 use std::process::Command;
 use std::time::Instant;
 
@@ -23,11 +24,16 @@ use anyhow::{Context, Result, anyhow, bail};
 use wayland_client::Connection;
 
 use config::Config;
+use modes::Request;
 use session::Session;
 
-const USAGE: &str = "usage: rofinq [window] [drun] [run]    several modes share one list
+const USAGE: &str = "\
+usage: rofinq [--prompt <text>] [mode]...
        rofinq theme preview <name or file.css> [output.png] [mode] [scale]
-       rofinq windows";
+       rofinq windows
+
+Modes: window (the default), drun, run, stdin, and your own from config.toml.
+Several modes share one list.";
 
 /// Set for the copy of rofinq that systemd starts.
 const RELAUNCHED: &str = "ROFINQ_RELAUNCHED";
@@ -45,9 +51,6 @@ fn main() -> Result<()> {
     match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         ["theme", "preview", theme, ref rest @ ..] if rest.len() <= 3 => {
             let mode = rest.get(1).copied().unwrap_or("drun");
-            if !modes::CLASSES.contains(&mode) {
-                bail!("unknown mode {mode:?}, use one of {:?}", modes::CLASSES);
-            }
             let scale = rest.get(2).map_or(Ok(1.0), |s| s.parse()).context("scale")?;
             if !(0.5..=4.0).contains(&scale) {
                 bail!("the scale can be from 0.5 to 4");
@@ -61,21 +64,45 @@ fn main() -> Result<()> {
             }
             Ok(())
         }
+        ["--help" | "-h"] => {
+            println!("{USAGE}");
+            Ok(())
+        }
+        ["--version" | "-V"] => {
+            println!("rofinq {}", env!("CARGO_PKG_VERSION"));
+            Ok(())
+        }
         ["theme" | "windows", ..] => bail!(USAGE),
-        ref names => open(&modes::parse(names).context(USAGE)?, started),
+        ref arguments => open(arguments, started),
     }
 }
 
-fn open(modes: &[&'static str], started: Instant) -> Result<()> {
+fn open(arguments: &[&str], started: Instant) -> Result<()> {
     if std::env::var_os("WAYLAND_DISPLAY").is_none() && std::env::var_os(RELAUNCHED).is_none() {
-        return relaunch(modes);
+        return relaunch(arguments);
     }
-    show(modes, started).inspect_err(|e| notify(&format!("{e:#}")))
+    let config = Config::load();
+    let request = Request::parse(arguments, config.as_ref().unwrap_or(&Config::default()));
+    // An unknown mode may be one from a config that does not load.
+    let request = match (request, &config) {
+        (Err(_), Err(e)) => Err(anyhow!("{e:#}")),
+        (request, _) => request,
+    };
+    let chosen = request.and_then(|request| {
+        let reads_stdin = request.reads_stdin();
+        Ok(show(request, config, started)? || !reads_stdin)
+    });
+    match chosen.inspect_err(|e| notify(&format!("{e:#}"))) {
+        Ok(true) => Ok(()),
+        // Scripts need to know that there is no answer.
+        Ok(false) => std::process::exit(1),
+        Err(e) => Err(e),
+    }
 }
 
 /// From SSH or a TTY there is no display. systemd knows the desktop's
 /// environment, so let it start rofinq, and wait to see errors.
-fn relaunch(modes: &[&str]) -> Result<()> {
+fn relaunch(arguments: &[&str]) -> Result<()> {
     let mut systemd = Command::new("systemd-run");
     systemd.args(["--user", "--quiet", "--collect", "--wait", "--pipe"]);
     systemd.arg(format!("--setenv={RELAUNCHED}=1"));
@@ -84,7 +111,7 @@ fn relaunch(modes: &[&str]) -> Result<()> {
             systemd.arg(format!("--setenv={name}"));
         }
     }
-    let status = systemd.arg("--").arg(std::env::current_exe()?).args(modes).status();
+    let status = systemd.arg("--").arg(std::env::current_exe()?).args(arguments).status();
     let status = status.context("there is no Wayland display, and no systemd to find one")?;
     std::process::exit(status.code().unwrap_or(1));
 }
@@ -94,16 +121,28 @@ fn notify(error: &str) {
     let _ = Command::new("notify-send").args(["--app-name=rofinq", "--", "rofinq", error]).spawn();
 }
 
-fn show(modes: &[&'static str], started: Instant) -> Result<()> {
-    let Some((instance, listener)) = instance::claim(modes)? else { return Ok(()) };
+/// Returns whether the user chose something.
+fn show(mut request: Request, config: Result<Config>, started: Instant) -> Result<bool> {
+    if request.reads_stdin() {
+        if std::io::stdin().is_terminal() {
+            bail!("stdin shows what you pipe into it, such as `ls | rofinq stdin`");
+        }
+        // Until all of it is there, whatever is open can stay open.
+        let mut input = Vec::new();
+        std::io::stdin().read_to_end(&mut input)?;
+        request.input = String::from_utf8_lossy(&input).into_owned();
+    }
+    let shows = format!("{:?} {:?}", request.modes, request.prompt);
+    let Some((instance, listener)) = instance::claim(&shows)? else { return Ok(false) };
     let connection = Connection::connect_to_env().context("connecting to Wayland")?;
 
     // Reading items, fonts and the theme goes on while the compositor answers.
-    let modes = modes.to_vec();
     let items = std::thread::spawn(move || {
-        let loaded = load(&modes);
+        let usable = config.as_ref().ok().cloned().unwrap_or_default();
+        let (sheet, theme_error) = theme::load_or_default(&usable);
+        let session = Session::open(&request, &config, theme_error);
         timing("items ready", started);
-        loaded
+        Ok::<_, anyhow::Error>((session?, sheet, usable.icon_theme))
     });
     let fonts = std::thread::spawn(move || {
         let mut fonts = text::Fonts::new();
@@ -117,18 +156,8 @@ fn show(modes: &[&'static str], started: Instant) -> Result<()> {
         let fonts = fonts.join().map_err(|_| anyhow!("reading fonts failed"))?;
         Ok((render::Renderer::new(sheet, fonts, icon_theme), session))
     };
-    let switch = |modes: &[&str]| Ok(load(modes)?.0);
-    let (mut session, key) =
-        overlay::run(connection, listener, prepare, Box::new(switch), started)?;
+    let (mut session, key) = overlay::run(connection, listener, shows, prepare, started)?;
     // From here on, starting rofinq again opens a new overlay.
     drop(instance);
-    key.map_or(Ok(()), |key| session.run(&key))
-}
-
-/// Reads the config and what it refers to. Mistakes in it end up in the session.
-fn load(modes: &[&str]) -> Result<(Session, css::Stylesheet, Option<String>)> {
-    let config = Config::load();
-    let usable = config.as_ref().ok().cloned().unwrap_or_default();
-    let (sheet, theme_error) = theme::load_or_default(&usable.theme);
-    Ok((Session::open(modes, &config, theme_error)?, sheet, usable.icon_theme))
+    key.map_or(Ok(false), |key| session.run(&key).map(|()| true))
 }

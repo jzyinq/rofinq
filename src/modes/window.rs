@@ -2,6 +2,7 @@ use anyhow::{Context, Result, bail};
 
 use super::{Item, Mode};
 use crate::config::Config;
+use crate::icons;
 use crate::matcher::Matcher;
 use crate::windows::{self, Window};
 
@@ -16,11 +17,11 @@ impl WindowMode {
 }
 
 impl Mode for WindowMode {
-    fn name(&self) -> &'static str {
+    fn name(&self) -> &str {
         "window"
     }
 
-    fn prompt(&self) -> &'static str {
+    fn prompt(&self) -> &str {
         "Switch to window…"
     }
 
@@ -48,11 +49,12 @@ impl Mode for WindowMode {
             .into_iter()
             .map(|(score, w)| {
                 let item = Item {
-                    mode: self.name(),
+                    mode: self.name().to_owned(),
+                    label: "Window".to_owned(),
                     id: w.id.clone(),
                     title: w.title.clone(),
                     subtitle: w.app_id.clone(),
-                    icon: w.icon.clone(),
+                    icon: icons::or_fallback(&w.icon),
                 };
                 (score, item)
             })

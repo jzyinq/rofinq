@@ -1,15 +1,12 @@
 //! What the overlay shows and what its keys do, independent of how it is drawn.
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 
 use crate::config::{Action, Config, Keys};
 use crate::launch::Launch;
-use crate::modes::{self, Item, Mode};
+use crate::modes::{self, Item, MAX_ITEMS, Mode, Request};
 use crate::render::View;
 use crate::template;
-
-/// `run` can match thousands of programs, and nobody scrolls that far.
-const MAX_ITEMS: usize = 200;
 
 /// With several modes, how much a match counts for each mode that comes after its own.
 /// Enough to rank an open window above its app, but not a poor match above a good one.
@@ -25,6 +22,8 @@ pub struct Session {
     /// In the order they were asked for.
     sources: Vec<Source>,
     config: Config,
+    /// Replaces the one of the mode.
+    prompt: Option<String>,
     /// A problem to show to the user, such as a broken config.
     error: Option<String>,
     query: String,
@@ -50,29 +49,36 @@ pub enum Outcome {
 }
 
 impl Session {
+    /// Mistakes must not lock the user out, so this shows whatever works.
     pub fn open(
-        names: &[&str],
+        request: &Request,
         config: &Result<Config>,
         theme_error: Option<String>,
     ) -> Result<Self> {
-        // A broken config must not lock the user out, so fall back to the defaults.
-        let loaded = match config {
-            Ok(config) => {
-                open_sources(names, config).map(|sources| (sources, config.clone(), None))
+        let mut errors: Vec<String> = config.as_ref().err().map(describe).into_iter().collect();
+        let config = config.as_ref().ok().cloned().unwrap_or_default();
+        let mut sources = Vec::new();
+        for name in &request.modes {
+            match modes::create(name, request, &config) {
+                Ok(mode) => {
+                    let keys = config.keys(&*mode).or_else(|e| {
+                        errors.push(describe(&e));
+                        Config::default().keys(&*mode)
+                    })?;
+                    sources.push(Source { mode, keys });
+                }
+                Err(e) => errors.push(format!("{name}: {e:#}")),
             }
-            Err(e) => Err(anyhow::anyhow!("{e:#}")),
-        };
-        let (sources, config, error) = match loaded {
-            Ok(loaded) => loaded,
-            Err(e) => {
-                let config = Config::default();
-                (open_sources(names, &config)?, config, Some(format!("{e:#}")))
-            }
-        };
+        }
+        errors.extend(theme_error);
+        if sources.is_empty() {
+            bail!(errors.join("\n"));
+        }
         let mut session = Self {
             sources,
             config,
-            error: error.or(theme_error),
+            prompt: request.prompt.clone(),
+            error: Some(errors.join(" ")).filter(|e| !e.is_empty()),
             query: String::new(),
             caret: 0,
             items: Vec::new(),
@@ -85,10 +91,6 @@ impl Session {
         Ok(session)
     }
 
-    pub fn modes(&self) -> Vec<&'static str> {
-        self.sources.iter().map(|source| source.mode.name()).collect()
-    }
-
     pub fn view(&self) -> View<'_> {
         let (mode, prompt) = match &self.sources[..] {
             [source] => (source.mode.name(), source.mode.prompt()),
@@ -96,7 +98,7 @@ impl Session {
         };
         View {
             mode,
-            prompt,
+            prompt: self.prompt.as_deref().unwrap_or(prompt),
             error: self.error.as_deref(),
             query: &self.query,
             caret: self.caret,
@@ -251,18 +253,14 @@ impl Session {
     /// Whether a key does something with the selected item. Without one, whether
     /// it could.
     pub fn has_key(&self, key: &str) -> bool {
-        let selected = self.items.get(self.selected).map(|item| item.mode);
+        let selected = self.items.get(self.selected).map(|item| item.mode.as_str());
         let mut sources = self.sources.iter();
         sources.any(|s| selected.is_none_or(|m| m == s.mode.name()) && s.keys.contains_key(key))
     }
 }
 
-fn open_sources(names: &[&str], config: &Config) -> Result<Vec<Source>> {
-    let open = |name: &&str| {
-        let mode = modes::create(name, config)?;
-        Ok(Source { keys: config.keys(&*mode)?, mode })
-    };
-    names.iter().map(open).collect()
+fn describe(error: &anyhow::Error) -> String {
+    format!("{error:#}")
 }
 
 #[cfg(test)]
@@ -271,7 +269,8 @@ mod tests {
 
     #[test]
     fn edits_the_query() {
-        let mut session = Session::open(&["run"], &Ok(Config::default()), None).unwrap();
+        let request = Request { modes: vec!["run".into()], ..Default::default() };
+        let mut session = Session::open(&request, &Ok(Config::default()), None).unwrap();
         let mut press = |keys: &[&str]| {
             for key in keys {
                 let text = Some(*key).filter(|k| k.chars().count() == 1);

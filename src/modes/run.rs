@@ -49,7 +49,8 @@ impl RunMode {
             }
         };
         Some(Item {
-            mode: self.name(),
+            mode: self.name().to_owned(),
+            label: "Command".to_owned(),
             id: command.to_owned(),
             title: command.to_owned(),
             subtitle,
@@ -59,11 +60,11 @@ impl RunMode {
 }
 
 impl Mode for RunMode {
-    fn name(&self) -> &'static str {
+    fn name(&self) -> &str {
         "run"
     }
 
-    fn prompt(&self) -> &'static str {
+    fn prompt(&self) -> &str {
         "Run command…"
     }
 

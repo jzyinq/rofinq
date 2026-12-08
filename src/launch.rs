@@ -99,7 +99,7 @@ pub fn is_executable_file(path: &Path) -> bool {
 }
 
 /// Looks a program up by path, or by name in the directories of `search_path`.
-fn find(program: &str, search_path: &OsStr) -> Option<PathBuf> {
+pub fn find(program: &str, search_path: &OsStr) -> Option<PathBuf> {
     if program.contains('/') {
         return Some(expand_home(program)).filter(|path| is_executable_file(path));
     }
