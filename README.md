@@ -25,19 +25,26 @@ You need Plasma 6 on Wayland, with fontconfig and libxkbcommon, which Plasma alr
 brings along.
 
 **Download:** get the `.tar.gz` from the
-[releases](https://github.com/jzyinq/rofinq/releases) and put the `rofinq` in it into
-`~/.local/bin`. It is built for x86_64 and needs glibc 2.39 or newer.
+[releases](https://github.com/jzyinq/rofinq/releases), unpack it, and run this in its
+folder. It is built for x86_64 and needs glibc 2.39 or newer.
 
-**Or build it** with Rust 1.89 or newer and `pkg-config`. This puts it into
-`~/.cargo/bin`:
+```
+sudo install -m755 rofinq /usr/local/bin/
+```
+
+**Or build it** with Rust 1.89 or newer and `pkg-config`:
 
 ```
 cargo install --locked --git https://github.com/jzyinq/rofinq
+sudo install -m755 ~/.cargo/bin/rofinq /usr/local/bin/
 ```
 
+Plasma does not look for programs in your home folder, so `/usr/local/bin` is the place
+where shortcuts find it.
+
 Then give it a key: in **System Settings > Keyboard > Shortcuts**, choose
-**Add New > Command or Script**, and enter the full path, such as
-`/home/you/.local/bin/rofinq window drun`.
+**Add New > Command or Script**, and enter a command such as
+`rofinq window drun`.
 
 ## Use
 
