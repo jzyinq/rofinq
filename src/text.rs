@@ -205,10 +205,7 @@ pub fn caret(buffer: &Buffer, offset: usize) -> f32 {
 }
 
 fn find_font(font: &Font, character: Option<char>) -> Option<(PathBuf, i32, String)> {
-    let system = || {
-        let font = crate::kde::setting("General", "font").unwrap_or_default();
-        font.split(',').next().filter(|f| !f.is_empty()).unwrap_or("Noto Sans").to_owned()
-    };
+    let system = || crate::settings::font().unwrap_or_else(|| "Noto Sans".into());
     let families: Vec<CString> = font
         .family
         .split(',')

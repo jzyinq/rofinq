@@ -5,7 +5,7 @@ edition = "2024"
 rust-version = "1.89"
 license = "MIT"
 repository = "https://github.com/jzyinq/rofinq"
-description = "A fast window switcher and application launcher for KDE Plasma on Wayland, themed with CSS"
+description = "A fast window switcher and application launcher for KDE Plasma and GNOME on Wayland, themed with CSS"
 
 [dependencies]
 anyhow = "1.0.105"

@@ -1,0 +1,50 @@
+#cloud-config
+# An Ubuntu desktop that logs in by itself, for tests only.
+hostname: rofinq-gnome
+users:
+  - name: tester
+    shell: /bin/bash
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    lock_passwd: true
+    ssh_authorized_keys: ["@KEY@"]
+ssh_pwauth: false
+# Some servers behind archive.ubuntu.com are 100 times slower than others.
+apt:
+  primary: [{arches: [default], uri: "http://de.archive.ubuntu.com/ubuntu"}]
+  security: [{arches: [default], uri: "http://de.archive.ubuntu.com/ubuntu"}]
+package_update: true
+packages: [ubuntu-desktop-minimal, wl-clipboard, zenity, gnome-text-editor, jq]
+write_files:
+  # Firefox is a snap, which can take very long to download.
+  - path: /etc/apt/preferences.d/no-firefox
+    content: |
+      Package: firefox
+      Pin: release *
+      Pin-Priority: -1
+  - path: /etc/gdm3/custom.conf
+    content: |
+      [daemon]
+      AutomaticLoginEnable=true
+      AutomaticLogin=tester
+  - path: /etc/dconf/profile/user
+    content: |
+      user-db:user
+      system-db:local
+  - path: /etc/dconf/db/local.d/00-test
+    content: |
+      [org/gnome/desktop/session]
+      idle-delay=uint32 0
+      [org/gnome/desktop/screensaver]
+      lock-enabled=false
+      [org/gnome/shell]
+      welcome-dialog-last-shown-version='999'
+  - path: /etc/skel/.config/gnome-initial-setup-done
+    content: "yes"
+runcmd:
+  - apt-get purge -y gnome-initial-setup update-notifier
+  - dconf update
+  - install -d -o tester -g tester /home/tester/.config
+  - install -o tester -g tester /etc/skel/.config/gnome-initial-setup-done /home/tester/.config/
+  - systemctl disable --now unattended-upgrades apt-daily.timer apt-daily-upgrade.timer
+  - systemctl set-default graphical.target
+power_state: {mode: poweroff}

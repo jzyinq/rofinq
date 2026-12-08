@@ -1,5 +1,8 @@
 //! The overlay on the screen. An invisible surface covers the whole screen, so
 //! that a click outside the window closes it, and the window is on top of that.
+//!
+//! Desktops without layer-shell, such as GNOME, get a transparent maximized
+//! window instead.
 
 use std::io::Read;
 use std::os::unix::net::UnixListener;
@@ -8,6 +11,7 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result};
 use smithay_client_toolkit as sctk;
 
+use sctk::activation::{ActivationHandler, ActivationState, RequestData};
 use sctk::compositor::{CompositorHandler, CompositorState, FrameCallbackData};
 use sctk::data_device_manager::data_device::{DataDevice, DataDeviceHandler};
 use sctk::data_device_manager::data_offer::{DataOfferHandler, DragOffer};
@@ -47,6 +51,8 @@ use sctk::shell::wlr_layer::{
     Anchor, KeyboardInteractivity, Layer, LayerShell, LayerShellHandler, LayerSurface,
     LayerSurfaceConfigure,
 };
+use sctk::shell::xdg::XdgShell;
+use sctk::shell::xdg::window::{Window, WindowConfigure, WindowDecorations, WindowHandler};
 use sctk::shm::slot::{Buffer, SlotPool};
 use sctk::shm::{Shm, ShmHandler};
 use sctk::subcompositor::SubcompositorState;
@@ -57,6 +63,21 @@ use crate::session::{Outcome, Session};
 
 /// Pasting more than this into a search field is a mistake.
 const MAX_PASTE: u64 = 4096;
+
+/// What covers the screen.
+enum Cover {
+    Layer(LayerSurface),
+    Window(Window),
+}
+
+impl Cover {
+    fn surface(&self) -> &WlSurface {
+        match self {
+            Self::Layer(layer) => layer.wl_surface(),
+            Self::Window(window) => window.wl_surface(),
+        }
+    }
+}
 
 struct Overlay {
     connection: Connection,
@@ -69,8 +90,8 @@ struct Overlay {
     clipboard: Option<(DataDeviceManagerState, Option<DataDevice>)>,
     pasted: Sender<String>,
 
-    layer: LayerSurface,
-    layer_viewport: WpViewport,
+    cover: Cover,
+    cover_viewport: WpViewport,
     backdrop: Option<Buffer>,
     window: WlSurface,
     window_position: WlSubsurface,
@@ -110,8 +131,6 @@ pub fn run(
     let compositor = CompositorState::bind(&globals, &qh)?;
     let subcompositor =
         SubcompositorState::bind(compositor.wl_compositor().clone(), &globals, &qh)?;
-    let shell = LayerShell::bind(&globals, &qh)
-        .context("this compositor does not support overlays (layer-shell)")?;
     let shm = Shm::bind(&globals, &qh)?;
     let viewporter: WpViewporter = globals.bind(&qh, 1..=1, NoEvents)?;
 
@@ -119,14 +138,36 @@ pub fn run(
     if let Ok(scales) = globals.bind::<WpFractionalScaleManagerV1, _, _>(&qh, 1..=1, NoEvents) {
         scales.get_fractional_scale(&surface, &qh, ScaleEvents);
     }
-    let layer_viewport = viewporter.get_viewport(&surface, &qh, NoEvents);
+    let cover_viewport = viewporter.get_viewport(&surface, &qh, NoEvents);
     let (window_position, window) = subcompositor.create_subsurface(surface.clone(), &qh);
     let window_viewport = viewporter.get_viewport(&window, &qh, NoEvents);
-    let layer = shell.create_layer_surface(&qh, surface, Layer::Overlay, Some("rofinq"), None);
-    layer.set_anchor(Anchor::all());
-    layer.set_exclusive_zone(-1);
-    layer.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
-    layer.commit();
+    let cover = match LayerShell::bind(&globals, &qh) {
+        Ok(shell) => {
+            let layer =
+                shell.create_layer_surface(&qh, surface, Layer::Overlay, Some("rofinq"), None);
+            layer.set_anchor(Anchor::all());
+            layer.set_exclusive_zone(-1);
+            layer.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
+            layer.commit();
+            Cover::Layer(layer)
+        }
+        Err(_) => {
+            let shell = XdgShell::bind(&globals, &qh)?;
+            let window = shell.create_window(surface, WindowDecorations::None, &qh);
+            window.set_title("rofinq");
+            window.set_app_id("rofinq");
+            // Fullscreen would be black around our window.
+            window.set_maximized();
+            window.commit();
+            // Whoever started rofinq passes on the right to take the focus.
+            if let (Ok(activation), Ok(token)) =
+                (ActivationState::bind(&globals, &qh), std::env::var("XDG_ACTIVATION_TOKEN"))
+            {
+                activation.activate::<Overlay>(window.wl_surface(), token);
+            }
+            Cover::Window(window)
+        }
+    };
     connection.flush()?;
     crate::timing("surface requested", started);
 
@@ -172,8 +213,8 @@ pub fn run(
         pool,
         clipboard: DataDeviceManagerState::bind(&globals, &qh).ok().map(|m| (m, None)),
         pasted,
-        layer,
-        layer_viewport,
+        cover,
+        cover_viewport,
         backdrop: None,
         window,
         window_position,
@@ -207,8 +248,8 @@ pub fn run(
 
     // Hide first, so that the windows below are in charge again when the action runs.
     state.window_position.destroy();
-    let Overlay { connection, session, layer, window, done, .. } = state;
-    drop(layer);
+    let Overlay { connection, session, cover, window, done, .. } = state;
+    drop(cover);
     window.destroy();
     connection.roundtrip()?;
     Ok((session, done.flatten()))
@@ -260,15 +301,15 @@ impl Overlay {
         if self.backdrop.is_none() {
             let (backdrop, canvas) = self.pool.create_buffer(1, 1, 4, Format::Argb8888)?;
             canvas.fill(0);
-            backdrop.attach_to(self.layer.wl_surface())?;
+            backdrop.attach_to(self.cover.surface())?;
             self.backdrop = Some(backdrop);
-            let surface = self.layer.wl_surface();
+            let surface = self.cover.surface();
             surface.frame(qh, FrameCallbackData(surface.clone()));
         }
-        self.layer_viewport.set_destination(width as i32, height as i32);
-        self.layer.wl_surface().damage_buffer(0, 0, 1, 1);
+        self.cover_viewport.set_destination(width as i32, height as i32);
+        self.cover.surface().damage_buffer(0, 0, 1, 1);
         // Also applies what the window surface committed.
-        self.layer.commit();
+        self.cover.surface().commit();
         self.frame = Some(frame);
         Ok(())
     }
@@ -416,6 +457,10 @@ impl KeyboardHandler for Overlay {
         _: u32,
     ) {
         self.focused = false;
+        // An overlay keeps the keyboard, but a window loses it to others.
+        if matches!(self.cover, Cover::Window(_)) && self.done.is_none() {
+            self.done = Some(None);
+        }
     }
 
     fn press_key(
@@ -540,6 +585,36 @@ impl LayerShellHandler for Overlay {
             self.redraw = true;
         }
     }
+}
+
+impl WindowHandler for Overlay {
+    fn request_close(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &Window) {
+        self.done = Some(None);
+    }
+
+    fn configure(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &Window,
+        configure: WindowConfigure,
+        _: u32,
+    ) {
+        let size = match configure.new_size {
+            (Some(width), Some(height)) => (width.get(), height.get()),
+            _ => configure.suggested_bounds.unwrap_or((1280, 800)),
+        };
+        if self.size != Some(size) {
+            self.size = Some(size);
+            self.redraw = true;
+        }
+    }
+}
+
+// Only uses the token that rofinq was started with.
+impl ActivationHandler for Overlay {
+    type RequestUdata = ();
+    fn new_token(&mut self, _: String, _: &RequestData<()>) {}
 }
 
 /// For objects that never send anything.

@@ -4,13 +4,13 @@ mod desktop;
 mod history;
 mod icons;
 mod instance;
-mod kde;
 mod launch;
 mod matcher;
 mod modes;
 mod overlay;
 mod render;
 mod session;
+mod settings;
 mod template;
 mod text;
 mod theme;
@@ -31,6 +31,7 @@ const USAGE: &str = "\
 usage: rofinq [--prompt <text>] [mode]...
        rofinq theme preview <name or file.css> [output.png] [mode] [scale]
        rofinq windows
+       rofinq install-gnome-extension
 
 Modes: window (the default), drun, run, stdin, and your own from config.toml.
 Several modes share one list.";
@@ -72,6 +73,7 @@ fn main() -> Result<()> {
             println!("rofinq {}", env!("CARGO_PKG_VERSION"));
             Ok(())
         }
+        ["install-gnome-extension"] => windows::install_extension(),
         ["theme" | "windows", ..] => bail!(USAGE),
         ref arguments => open(arguments, started),
     }

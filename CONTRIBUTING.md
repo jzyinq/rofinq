@@ -14,6 +14,22 @@ needs `kwin`, `kdialog`, `spectacle` and `wl-clipboard`, and takes about a minut
 - `tests/e2e.sh <folder>` also saves screenshots.
 - `SCALE=1.5 tests/e2e.sh` tests a scaled screen.
 
+### GNOME
+
+`tests/gnome/e2e.sh` does the same in a real Ubuntu desktop, in a virtual machine. It
+needs Docker and KVM, and nothing else on your system. Create the machine once with
+`tests/gnome/vm.sh create`. It takes a few minutes and several GB in
+`~/.cache/rofinq-vm`.
+
+To watch the test, start the machine yourself and open the address it prints:
+
+```
+tests/gnome/vm.sh start
+tests/gnome/vm.sh view
+KEEP=1 tests/gnome/e2e.sh
+tests/gnome/vm.sh stop
+```
+
 Before a commit, run `cargo fmt` and `cargo clippy --all-targets`. After a change to
 how things look, run `docs/images.sh` to update the pictures.
 
@@ -36,13 +52,14 @@ Every start is a new process:
 | `overlay.rs` | Wayland: surfaces, keyboard, mouse, clipboard |
 | `session.rs` | Search text, selection, and what keys do |
 | `modes/` | `window`, `drun`, `run`, and `custom` for `stdin` and modes from the config |
-| `windows.rs` | Lists, focuses and closes windows through KWin |
+| `windows/` | Lists, focuses and closes windows, through KWin or our GNOME extension |
+| `../gnome-extension/` | That extension. It is part of the program |
 | `desktop.rs`, `launch.rs` | Reads desktop files, starts programs |
 | `matcher.rs`, `history.rs` | Search ranking, and how often things are used |
 | `config.rs`, `template.rs` | `config.toml`, and placeholders in commands |
 | `css.rs`, `theme.rs` | The CSS subset, finding themes, `theme preview` |
 | `render.rs`, `text.rs`, `icons.rs` | Layout and drawing, fonts, icon themes |
-| `kde.rs` | Reads Plasma's settings |
+| `settings.rs` | The font and icons of the desktop |
 
 ## Rules
 

@@ -84,7 +84,7 @@ Every element is a flex box, and sizes include padding and border.
 - **Colors:** `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb()`, `rgba()`,
   `color-mix(in srgb, red 30%, transparent)`, `transparent`, `currentColor` and a few
   names.
-- **Fonts:** `system-ui` is the font from Plasma's settings.
+- **Fonts:** `system-ui` is the font from your desktop's settings.
 
 Not supported: `@` rules, nesting, `calc()`, `em`, images, animations, grid,
 `position` and `:hover`.

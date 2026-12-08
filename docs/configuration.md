@@ -39,7 +39,7 @@ These go at the top of the file, above any `[keys…]` section.
 | Setting | Default | |
 |---|---|---|
 | `theme` | `"breeze-dark"` | Also built in: `"breeze-light"` and `"terminal"`. Or [your own](theming.md): the name of a file in `~/.config/rofinq/themes/` without `.css`, or a path |
-| `icon_theme` | Plasma's | The folder name of an icon theme |
+| `icon_theme` | your desktop's | The folder name of an icon theme |
 | `terminal` | the first one found | The command that runs something in a terminal, such as `["konsole", "--hold", "-e"]` |
 | `extra_path` | `["~/.local/bin"]` | Folders to search for programs, in addition to `$PATH` |
 

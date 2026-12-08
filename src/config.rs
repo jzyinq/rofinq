@@ -12,7 +12,7 @@ use crate::modes::{self, Mode};
 use crate::{template, theme};
 
 /// Names with another meaning on the command line or in themes.
-const RESERVED: [&str; 3] = [modes::COMBI, "theme", "windows"];
+const RESERVED: [&str; 4] = [modes::COMBI, "theme", "windows", "install-gnome-extension"];
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default, deny_unknown_fields)]

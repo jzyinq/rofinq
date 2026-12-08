@@ -45,7 +45,7 @@ impl Icons {
             return;
         }
         let themes: &[Vec<Folder>] = self.themes.get_or_insert_with(|| {
-            let theme = self.theme.clone().or_else(|| crate::kde::setting("Icons", "Theme"));
+            let theme = self.theme.clone().or_else(crate::settings::icon_theme);
             find_themes(&theme.unwrap_or_else(|| "breeze".into()))
         });
         let images: Vec<Option<Pixmap>> = std::thread::scope(|scope| {

@@ -1,0 +1,7 @@
+{
+    "uuid": "rofinq@jzyinq.github.io",
+    "name": "rofinq",
+    "description": "Lets rofinq list, focus and close windows.",
+    "url": "https://github.com/jzyinq/rofinq",
+    "shell-version": ["50"]
+}

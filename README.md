@@ -1,7 +1,7 @@
 # rofinq
 
-A fast window switcher and application launcher for KDE Plasma on Wayland, themed
-with CSS.
+A fast window switcher and application launcher for KDE Plasma and GNOME on Wayland,
+themed with CSS.
 
 ![Open windows and applications in one list](docs/images/breeze-dark.png)
 
@@ -21,8 +21,8 @@ configuration with it.
 
 ## Install
 
-You need Plasma 6 on Wayland, with fontconfig and libxkbcommon, which Plasma already
-brings along.
+You need Plasma 6, or GNOME 50 as in Ubuntu 26.04, on Wayland. fontconfig and
+libxkbcommon are already part of both.
 
 **Download:** get the `.tar.gz` from the
 [releases](https://github.com/jzyinq/rofinq/releases), unpack it, and run this in its
@@ -39,10 +39,10 @@ cargo install --locked --git https://github.com/jzyinq/rofinq
 sudo install -m755 ~/.cargo/bin/rofinq /usr/local/bin/
 ```
 
-Plasma does not look for programs in your home folder, so `/usr/local/bin` is the place
-where shortcuts find it.
+Shortcuts do not look for programs in your home folder, so `/usr/local/bin` is the place
+where they find it.
 
-Then give it a key: in **System Settings > Keyboard > Shortcuts**, choose
+Then give it a key. On **GNOME**, see [its own page](docs/gnome.md). On **Plasma**, in **System Settings > Keyboard > Shortcuts**, choose
 **Add New > Command or Script**, and enter a command such as
 `rofinq window drun`. It can also be
 [the Meta key alone](docs/configuration.md#the-meta-key).
@@ -96,6 +96,7 @@ window { border-radius: 16px; }
 ```
 
 - [Configuration](docs/configuration.md): settings, keys, custom commands and your own modes
+- [GNOME](docs/gnome.md): the extension for the window switcher, and shortcuts
 - [Theming](docs/theming.md): how to make a theme, with a full reference
 - [Contributing](CONTRIBUTING.md): how the code is organized and tested
 
@@ -105,9 +106,9 @@ window { border-radius: 16px; }
 
 ## Limits
 
-- Switching windows only works on KDE Plasma, because it uses a KWin protocol. The
-  other modes may work on other Wayland desktops, but that is untested.
-- Windows are listed from top to bottom, which is usually the order you used them in.
+- Switching windows only works on KDE Plasma and GNOME. The other modes may work on
+  other Wayland desktops, but that is untested.
+- On Plasma, windows are listed from top to bottom, which is usually the order you used them in.
   Minimized and "keep above" windows can be out of place.
 - The search field does not support input methods, such as those for Chinese or
   Japanese.
