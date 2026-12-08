@@ -7,6 +7,31 @@ and shows what is wrong.
 What to show is not a setting but an argument, such as `rofinq window drun`. That way
 every shortcut can show something else.
 
+## The Meta key
+
+Plasma opens its Application Launcher with the Meta key. To open rofinq instead, go to
+**System Settings > Keyboard > Shortcuts**:
+
+1. Search for **Activate Application Launcher** and remove **Meta**. Alt+F1 still opens
+   it.
+2. Select your rofinq command, or add one with **Add New > Command or Script**, and
+   press Meta alone as its key.
+3. Choose **Apply**.
+
+To go back, remove Meta from rofinq, and reset **Activate Application Launcher** to its
+default.
+
+A script does the same, with a shortcut of its own for `rofinq window drun`. It is
+tested with Plasma 6.8:
+
+```
+contrib/meta-key.sh on
+contrib/meta-key.sh off
+```
+
+`off` gives the launcher its default keys, Meta and Alt+F1. It does not touch a shortcut
+that you made in System Settings, so use one way or the other.
+
 ## Settings
 
 These go at the top of the file, above any `[keys…]` section.

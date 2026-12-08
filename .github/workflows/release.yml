@@ -32,7 +32,7 @@ jobs:
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
           name=rofinq-$version-x86_64-linux
           mkdir -p "dist/$name"
-          cp -r target/release/rofinq README.md LICENSE docs themes "dist/$name"
+          cp -r target/release/rofinq README.md LICENSE contrib docs themes "dist/$name"
           cd dist
           tar -czf "$name.tar.gz" "$name"
           sha256sum "$name.tar.gz" > "$name.tar.gz.sha256"

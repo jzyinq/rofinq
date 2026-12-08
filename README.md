@@ -44,7 +44,8 @@ where shortcuts find it.
 
 Then give it a key: in **System Settings > Keyboard > Shortcuts**, choose
 **Add New > Command or Script**, and enter a command such as
-`rofinq window drun`.
+`rofinq window drun`. It can also be
+[the Meta key alone](docs/configuration.md#the-meta-key).
 
 ## Use
 
