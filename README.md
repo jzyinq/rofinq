@@ -51,7 +51,7 @@ Then give it a key. On **GNOME**, see [its own page](docs/gnome.md). On **Plasma
 
 ```
 rofinq window        switch windows
-rofinq drun          launch applications
+rofinq drun          launch applications, also without `drun`
 rofinq run           run a command, with arguments if you like
 rofinq window drun   several modes in one list, in this order
 rofinq power         your own list, from the config

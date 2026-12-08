@@ -74,6 +74,9 @@ check "switch to drun and launch, new window gets focus" Probe "$(current)"
 check "Exec arguments arrive intact" '100% $HOME' "$(tr '\0' '\n' < "/proc/$(pgrep -nx kdialog)/cmdline" | tail -1)"
 check "launch is remembered" 1 "$(grep -c '"probe"' "$tmp/state/rofinq/drun-history.json")"
 
+count=$(pgrep -cx kdialog); open; keys 44 44 25 28; sleep .7 # zzp
+check "without a mode, it launches applications" "$((count + 1))" "$(pgrep -cx kdialog)"
+open window; keys 42+111; sleep .3 # Shift+Delete on the previous one
 open drun; keys 44 44 25 42+28; sleep .7 # zzp, Shift+Enter
 check "Shift+Enter launches in a terminal" Terminal "$(current)"
 open window; keys 103 42+111 # Up, Shift+Delete

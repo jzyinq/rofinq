@@ -33,7 +33,7 @@ usage: rofinq [--prompt <text>] [mode]...
        rofinq windows
        rofinq install-gnome-extension
 
-Modes: window (the default), drun, run, stdin, and your own from config.toml.
+Modes: drun (the default), window, run, stdin, and your own from config.toml.
 Several modes share one list.";
 
 /// Set for the copy of rofinq that systemd starts.
