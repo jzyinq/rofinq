@@ -1,7 +1,7 @@
 # rofinq
 
-A fast window switcher and application launcher for KDE Plasma and GNOME on Wayland,
-themed with CSS.
+A fast window switcher and application launcher for KDE Plasma, GNOME, Sway and
+Hyprland, themed with CSS.
 
 ![Open windows and applications in one list](docs/images/breeze-dark.png)
 
@@ -21,8 +21,8 @@ configuration with it.
 
 ## Install
 
-You need Plasma 6, or GNOME 50 as in Ubuntu 26.04, on Wayland. fontconfig and
-libxkbcommon are already part of both.
+You need Plasma 6, GNOME 50 as in Ubuntu 26.04, Sway or Hyprland, on Wayland.
+fontconfig and libxkbcommon are usually there already.
 
 **Download:** get the `.tar.gz` from the
 [releases](https://github.com/jzyinq/rofinq/releases), unpack it, and run this in its
@@ -45,7 +45,8 @@ where they find it.
 Then give it a key. On **GNOME**, see [its own page](docs/gnome.md). On **Plasma**, in **System Settings > Keyboard > Shortcuts**, choose
 **Add New > Command or Script**, and enter a command such as
 `rofinq window drun`. It can also be
-[the Meta key alone](docs/configuration.md#the-meta-key).
+[the Meta key alone](docs/configuration.md#the-meta-key). On **Sway** and **Hyprland**,
+[add a line to their config](docs/configuration.md#sway-and-hyprland).
 
 ## Use
 
@@ -110,12 +111,16 @@ window { border-radius: 16px; }
 |---|---|---|
 | KDE Plasma 6 | Yes | Yes |
 | [GNOME 50](docs/gnome.md), such as Ubuntu 26.04 | Yes | With an extension that rofinq installs |
+| Sway 1.12 | Yes | Yes |
+| Hyprland 0.57, also tested with 0.54 | Yes | Yes |
 | Others on Wayland | Untested. They may work | No |
 
 ## Limits
 
 - On Plasma, windows are listed from top to bottom, which is usually the order you used them in.
   Minimized and "keep above" windows can be out of place.
+- Sway only remembers the order of windows within each workspace. Those on the current
+  workspace come first.
 - The search field does not support input methods, such as those for Chinese or
   Japanese.
 

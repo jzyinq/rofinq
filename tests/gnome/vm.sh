@@ -1,6 +1,7 @@
 #!/bin/bash
 # An Ubuntu 26.04 desktop in a virtual machine, for testing rofinq on GNOME.
 # Needs Docker and KVM. Everything is in ~/.cache/rofinq-vm, about 10 GB.
+# With VM=hyprland, it is Arch Linux with Hyprland, in ~/.cache/rofinq-hyprland-vm.
 #
 #   vm.sh create         download and install it, a few minutes
 #   vm.sh start | stop   a start discards what the last run changed
@@ -14,12 +15,22 @@
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
-dir=${XDG_CACHE_HOME:-$HOME/.cache}/rofinq-vm
-name=rofinq-gnome-vm
-port=22226
-view_port=22227
-image=ubuntu-26.04-server-cloudimg-amd64.img
-url=https://cloud-images.ubuntu.com/releases/26.04/release
+cache=${XDG_CACHE_HOME:-$HOME/.cache}
+case ${VM:-gnome} in
+    gnome)
+        dir=$cache/rofinq-vm name=rofinq-gnome-vm port=22226 view_port=22227
+        image=ubuntu-26.04-server-cloudimg-amd64.img
+        url=https://cloud-images.ubuntu.com/releases/26.04/release sums=SHA256SUMS
+        user_data=$here/user-data shell=gnome-shell
+        ;;
+    hyprland)
+        dir=$cache/rofinq-hyprland-vm name=rofinq-hyprland-vm port=22228 view_port=22229
+        image=Arch-Linux-x86_64-cloudimg.qcow2
+        url=https://geo.mirror.pkgbuild.com/images/latest sums=$image.SHA256
+        user_data=$here/../tiling/user-data shell=Hyprland
+        ;;
+    *) echo "VM must be gnome or hyprland" >&2; exit 1 ;;
+esac
 ssh_options=(-i "$dir/key" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
     -o LogLevel=ERROR -o ConnectTimeout=3 -o BatchMode=yes)
 
@@ -44,11 +55,11 @@ case ${1:-} in
         mkdir -p "$dir"
         docker build -q -t rofinq-qemu - < "$here/Dockerfile"
         cd "$dir"
-        curl -fsSL $url/SHA256SUMS | grep " \*$image\$" > sums
+        curl -fsSL $url/$sums | grep "[ *]$image\$" > sums
         sha256sum -c --status sums 2> /dev/null || curl -fL --no-progress-meter -o $image $url/$image
         sha256sum -c sums
         [ -f key ] || ssh-keygen -q -t ed25519 -N '' -C rofinq-vm -f key
-        sed "s|@KEY@|$(cat key.pub)|" "$here/user-data" > user-data
+        sed "s|@KEY@|$(cat key.pub)|" "$user_data" > user-data
         echo 'instance-id: rofinq' > meta-data
         in_docker rofinq-qemu genisoimage -quiet -o seed.iso -V cidata -J -r user-data meta-data
         rm -f base.qcow2
@@ -61,10 +72,10 @@ case ${1:-} in
         in_docker rofinq-qemu qemu-img create -q -f qcow2 -b base.qcow2 -F qcow2 run.qcow2
         run_vm -d -- -drive file=run.qcow2,if=virtio,cache=unsafe > /dev/null
         for _ in $(seq 90); do
-            "$here/vm.sh" ssh pgrep -u tester -x gnome-shell > /dev/null 2>&1 && exit
+            "$here/vm.sh" ssh pgrep -u tester -x $shell > /dev/null 2>&1 && exit
             sleep 1
         done
-        echo "GNOME did not start, see $dir/serial.log" >&2
+        echo "$shell did not start, see $dir/serial.log" >&2
         exit 1
         ;;
     stop) docker rm -f $name > /dev/null ;;
@@ -109,5 +120,5 @@ PYTHON
         "$here/vm.sh" qmp '{"execute": "screendump", "arguments": {"filename": "/vm/shot.png", "format": "png"}}'
         cp "$dir/shot.png" "$2"
         ;;
-    *) sed -n '2,15s/^# \{0,1\}//p' "$0"; exit 1 ;;
+    *) sed -n '2,16s/^# \{0,1\}//p' "$0"; exit 1 ;;
 esac

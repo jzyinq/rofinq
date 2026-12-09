@@ -1,0 +1,25 @@
+#cloud-config
+# Arch Linux that logs in by itself and starts Hyprland, for tests only.
+hostname: rofinq-hyprland
+users:
+  - name: tester
+    shell: /bin/bash
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    lock_passwd: true
+    ssh_authorized_keys: ["@KEY@"]
+ssh_pwauth: false
+write_files:
+  # examples/fakekey.rs only types where this file exists.
+  - path: /rofinq-test
+    content: ""
+  - path: /etc/systemd/system/getty@tty1.service.d/login.conf
+    content: |
+      [Service]
+      ExecStart=
+      ExecStart=-/usr/bin/agetty --autologin tester --noclear %I $TERM
+  - path: /etc/profile.d/hyprland.sh
+    content: |
+      [ "$(tty)" != /dev/tty1 ] || exec start-hyprland > /tmp/hyprland.log 2>&1
+runcmd:
+  - pacman -Syu --noconfirm --needed hyprland foot grim wl-clipboard fontconfig libxkbcommon ttf-dejavu breeze-icons hicolor-icon-theme jq
+power_state: {mode: poweroff}

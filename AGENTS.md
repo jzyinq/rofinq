@@ -1,7 +1,7 @@
 # AGENTS.md
 
-rofinq is a window switcher and application launcher for KDE Plasma 6 and GNOME 50 on
-Wayland. It is one Rust binary, drawn on the CPU and themed with a subset of CSS.
+rofinq is a window switcher and application launcher for KDE Plasma 6, GNOME 50, Sway and
+Hyprland on Wayland. It is one Rust binary, drawn on the CPU and themed with a subset of CSS.
 
 [CONTRIBUTING.md](CONTRIBUTING.md) has a table of all files, the GNOME test setup and the
 release steps. This file has what you need to change the code safely.
@@ -22,6 +22,8 @@ cargo build --release --bins --examples && tests/e2e.sh [screenshot folder]
   about a minute, and needs `kwin`, `kdialog`, `spectacle` and `wl-clipboard`.
 - `tests/gnome/e2e.sh` needs Docker, KVM and a virtual machine of about 10 GB. Ask before
   you create it with `tests/gnome/vm.sh create`.
+- `tests/tiling/e2e.sh sway` needs Docker. `tests/tiling/e2e.sh hyprland` also needs KVM and
+  a virtual machine from `VM=hyprland tests/gnome/vm.sh create`, so ask before you create it.
 - **Do not open rofinq on the user's desktop to try something.** It takes the keyboard,
   and actions affect real windows. `cargo run` without arguments opens it too.
 - To see how something looks, use
@@ -47,8 +49,9 @@ main.rs ── instance.rs   close an rofinq that is already open; stop if it sh
   into a `Frame`, which is why `theme preview` works without a desktop.
 - **A `Mode`** (`modes/mod.rs`) is a source of items and the actions on them. `stdin` and
   modes from the config are both `modes/custom.rs`.
-- **`windows/`** picks a backend by `XDG_CURRENT_DESKTOP`: `kwin.rs` speaks a private KWin
-  protocol, `gnome.rs` calls our GNOME Shell extension through `busctl`.
+- **`windows/`** picks a backend by `XDG_CURRENT_DESKTOP`, or by `SWAYSOCK` and
+  `HYPRLAND_INSTANCE_SIGNATURE`: `kwin.rs` speaks a private KWin protocol, `gnome.rs` calls
+  our GNOME Shell extension through `busctl`, `sway.rs` and `hyprland.rs` use their sockets.
 - `themes/*.css` and `gnome-extension/*` are compiled into the binary.
 
 ## Design choices
@@ -91,6 +94,8 @@ Keep these unless the user asks for something else.
   when it loses the focus. `Cover` in `overlay.rs` has both variants.
 - `kwin.rs` binds at most version 16 of the window protocol on purpose. Version 17 sends
   the stacking order differently.
+- Hyprland changed the language of its socket to Lua between 0.54 and 0.57. `hyprland.rs`
+  tries both, but the test only covers the new one.
 - The D-Bus interface is in both `gnome-extension/extension.js` and `windows/gnome.rs`.
   Users only get a new extension when they run `install-gnome-extension` and log in again,
   so the binary can meet an older one.

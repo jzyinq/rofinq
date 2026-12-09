@@ -19,6 +19,18 @@ const TERMINALS: [&[&str]; 7] = [
     &["xterm", "-e"],
 ];
 
+/// Plasma, GNOME and Hyprland tell systemd about these, but Sway only does if its
+/// config says so. Without them, programs do not find the screen.
+const SESSION: [&str; 7] = [
+    "WAYLAND_DISPLAY",
+    "DISPLAY",
+    "XAUTHORITY",
+    "XDG_CURRENT_DESKTOP",
+    "XDG_SESSION_TYPE",
+    "SWAYSOCK",
+    "HYPRLAND_INSTANCE_SIGNATURE",
+];
+
 /// A program to start on its own, independent of rofinq.
 pub struct Launch<'a> {
     /// Names the systemd unit.
@@ -60,6 +72,8 @@ impl Launch<'_> {
             .args(["--expand-environment=no", "--property=ExitType=cgroup", "--setenv=PATH"])
             .arg(format!("--unit={}", unit_name(self.id)))
             .env("PATH", &search_path);
+        let session = SESSION.iter().filter(|name| std::env::var_os(name).is_some());
+        systemd.args(session.map(|name| format!("--setenv={name}")));
         if let Some(dir) = self.dir {
             systemd.arg(format!("--working-directory={}", dir.display()));
         }

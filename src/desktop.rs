@@ -1,5 +1,6 @@
 //! Reads desktop files, following the XDG Desktop Entry Specification.
 
+use std::cell::OnceCell;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
@@ -27,28 +28,74 @@ pub struct App {
 
 /// Every application that belongs in a menu on this desktop.
 pub fn installed_apps() -> Result<Vec<App>> {
+    let locales = locales();
+    let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
+    let mut apps = Vec::new();
+    for (id, path) in desktop_files()? {
+        let Ok(text) = std::fs::read(&path) else { continue };
+        apps.extend(parse(&id, &path, &String::from_utf8_lossy(&text), &locales, &desktop));
+    }
+    Ok(apps)
+}
+
+/// The icons of windows, by their app id or X11 class.
+pub fn window_icons<'a>(app_ids: impl Iterator<Item = &'a str>) -> HashMap<String, String> {
+    let app_ids: HashSet<&str> = app_ids.filter(|id| !id.is_empty()).collect();
+    let files = desktop_files().unwrap_or_default();
+    find_icons(&app_ids, &files, |path| {
+        std::fs::read(path).map(|t| String::from_utf8_lossy(&t).into_owned()).unwrap_or_default()
+    })
+}
+
+fn find_icons(
+    app_ids: &HashSet<&str>,
+    files: &[(String, PathBuf)],
+    read: impl Fn(&Path) -> String,
+) -> HashMap<String, String> {
+    let value = |text: &str, key: &str| fields(text).get(key).map(|v| unescape(v));
+    // Reading all files takes a few milliseconds, and most apps do not need it.
+    let classes: OnceCell<Vec<(String, String)>> = OnceCell::new();
+    let by_class = |app_id: &str| {
+        let classes = classes.get_or_init(|| {
+            let texts = files.iter().map(|(_, path)| read(path));
+            texts.filter_map(|t| Some((value(&t, "StartupWMClass")?, value(&t, "Icon")?))).collect()
+        });
+        classes.iter().find(|(class, _)| class.eq_ignore_ascii_case(app_id)).map(|c| c.1.clone())
+    };
+    let by_name = |matches: &dyn Fn(&str) -> bool| {
+        let (_, path) = files.iter().find(|(id, _)| matches(id))?;
+        value(&read(path), "Icon")
+    };
+    let find = |app_id: &str| {
+        by_name(&|id| id == app_id)
+            .or_else(|| by_name(&|id| id.eq_ignore_ascii_case(app_id)))
+            .or_else(|| by_class(app_id))
+            // Such as `dolphin` for `org.kde.dolphin`.
+            .or_else(|| {
+                by_name(&|id| id.rsplit('.').next().is_some_and(|n| n.eq_ignore_ascii_case(app_id)))
+            })
+            // Often there is an icon with the same name. Windows must not pick files.
+            .or_else(|| Some(app_id.to_owned()).filter(|id| !id.contains('/')))
+    };
+    app_ids.iter().filter_map(|id| Some(((*id).to_owned(), find(id)?))).collect()
+}
+
+/// Ids and paths of all desktop files. The first file with an id wins, even when
+/// it only hides the others.
+fn desktop_files() -> Result<Vec<(String, PathBuf)>> {
     let mut dirs = vec![xdg_dir("XDG_DATA_HOME", ".local/share")?];
     let system = std::env::var("XDG_DATA_DIRS").unwrap_or_default();
     let system = if system.is_empty() { "/usr/local/share:/usr/share" } else { &system };
     dirs.extend(system.split(':').filter(|d| !d.is_empty()).map(PathBuf::from));
 
-    let locales = locales();
-    let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
     let mut seen = HashSet::new();
-    let mut apps = Vec::new();
+    let mut all = Vec::new();
     for dir in dirs {
         let mut files = BTreeMap::new();
         find_files(&dir.join("applications"), "", 0, &mut files);
-        for (id, path) in files {
-            // The first file with an id wins, even when it only hides the others.
-            if !seen.insert(id.clone()) {
-                continue;
-            }
-            let Ok(text) = std::fs::read(&path) else { continue };
-            apps.extend(parse(&id, &path, &String::from_utf8_lossy(&text), &locales, &desktop));
-        }
+        all.extend(files.into_iter().filter(|(id, _)| seen.insert(id.clone())));
     }
-    Ok(apps)
+    Ok(all)
 }
 
 fn find_files(dir: &Path, prefix: &str, depth: usize, files: &mut BTreeMap<String, PathBuf>) {
@@ -80,16 +127,19 @@ fn locales() -> Vec<String> {
     with_modifier.chain([base.to_owned(), language.to_owned()]).collect()
 }
 
-fn parse(id: &str, path: &Path, text: &str, locales: &[String], desktop: &str) -> Option<App> {
-    let fields: HashMap<&str, &str> = text
-        .lines()
+fn fields(text: &str) -> HashMap<&str, &str> {
+    text.lines()
         .skip_while(|line| line.trim() != "[Desktop Entry]")
         .skip(1)
         .take_while(|line| !line.starts_with('['))
         .filter(|line| !line.starts_with('#'))
         .filter_map(|line| line.split_once('='))
         .map(|(key, value)| (key.trim(), value.trim()))
-        .collect();
+        .collect()
+}
+
+fn parse(id: &str, path: &Path, text: &str, locales: &[String], desktop: &str) -> Option<App> {
+    let fields = fields(text);
     let get = |key: &str| fields.get(key).map(|v| unescape(v)).unwrap_or_default();
     let translated = |key: &str| {
         let found = locales.iter().find_map(|l| fields.get(format!("{key}[{l}]").as_str()));
@@ -258,5 +308,20 @@ mod tests {
         ] {
             assert!(parse(hidden).is_none(), "{hidden}");
         }
+    }
+
+    #[test]
+    fn finds_window_icons() {
+        let files = ["foot", "org.kde.dolphin", "code-oss"].map(|id| (id.into(), id.into()));
+        let read = |path: &Path| {
+            let class = if path == Path::new("code-oss") { "StartupWMClass=Code\n" } else { "" };
+            format!("[Desktop Entry]\n{class}Icon={}-icon\n", path.display())
+        };
+        let ids = ["Foot", "dolphin", "code", "other", "/etc/x.png"];
+        let icons = find_icons(&ids.into(), &files, read);
+        let found = ids.map(|id| icons.get(id).map(String::as_str));
+        let expected = ["foot-icon", "org.kde.dolphin-icon", "code-oss-icon", "other"];
+        assert_eq!(found[..4], expected.map(Some));
+        assert_eq!(found[4], None);
     }
 }

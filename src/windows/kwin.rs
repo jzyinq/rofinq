@@ -40,7 +40,7 @@ fn connect() -> Result<(OrgKdePlasmaWindowManagement, EventQueue<State>)> {
     // Version 17 replaces the plain stacking-order event with an extra object.
     let manager = globals
         .bind(&queue.handle(), 13..=16, ())
-        .context("listing windows only works on KDE Plasma and GNOME")?;
+        .context("listing windows only works on KDE Plasma, GNOME, Sway and Hyprland")?;
     Ok((manager, queue))
 }
 

@@ -237,6 +237,13 @@ pub fn run(
         failure: None,
     };
 
+    // Hyprland only sends the clipboard at the moment we get the focus, so the device
+    // has to exist before the first frame.
+    let seat = state.seats.seats().next();
+    if let (Some((manager, device)), Some(seat)) = (&mut state.clipboard, seat) {
+        *device = Some(manager.get_data_device(&qh, &seat));
+    }
+
     while state.done.is_none() {
         event_loop.dispatch(None::<Duration>, &mut state).context("lost the Wayland connection")?;
         if let Some(e) = state.failure.take() {
@@ -548,7 +555,10 @@ impl SeatHandler for Overlay {
                     Ok(keyboard) => self.keyboard = Some(keyboard),
                     Err(e) => self.failure = Some(anyhow::Error::new(e).context("keyboard")),
                 }
-                if let Some((manager, device)) = &mut self.clipboard {
+                // Usually there already, unless the keyboard belongs to another seat.
+                if let Some((manager, device)) = &mut self.clipboard
+                    && self.seats.seats().next().as_ref() != Some(&seat)
+                {
                     *device = Some(manager.get_data_device(qh, &seat));
                 }
             }

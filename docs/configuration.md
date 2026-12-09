@@ -32,6 +32,24 @@ contrib/meta-key.sh off
 `off` gives the launcher its default keys, Meta and Alt+F1. It does not touch a shortcut
 that you made in System Settings, so use one way or the other.
 
+## Sway and Hyprland
+
+Add a shortcut to the config of your desktop. For Sway, in `~/.config/sway/config`:
+
+```
+bindsym Mod4+space exec rofinq window drun
+```
+
+For Hyprland, in `~/.config/hypr/hyprland.lua`, or in `hyprland.conf` for older versions:
+
+```lua
+hl.bind("SUPER + SPACE", hl.dsp.exec_cmd("rofinq window drun"))
+```
+
+```
+bind = SUPER, SPACE, exec, rofinq window drun
+```
+
 ## Settings
 
 These go at the top of the file, above any `[keys…]` section.

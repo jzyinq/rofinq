@@ -30,6 +30,14 @@ KEEP=1 tests/gnome/e2e.sh
 tests/gnome/vm.sh stop
 ```
 
+### Sway and Hyprland
+
+`tests/tiling/e2e.sh sway` runs Sway in a container, without a screen. It only needs Docker.
+
+Hyprland needs a graphics card, so `tests/tiling/e2e.sh hyprland` uses a virtual machine,
+like GNOME. Create it once with `VM=hyprland tests/gnome/vm.sh create`. It is in
+`~/.cache/rofinq-hyprland-vm`. `VM=hyprland` works with the other commands of `vm.sh` too.
+
 Before a commit, run `cargo fmt` and `cargo clippy --all-targets`. After a change to
 how things look, run `docs/images.sh` to update the pictures.
 
@@ -52,7 +60,7 @@ Every start is a new process:
 | `overlay.rs` | Wayland: surfaces, keyboard, mouse, clipboard |
 | `session.rs` | Search text, selection, and what keys do |
 | `modes/` | `window`, `drun`, `run`, and `custom` for `stdin` and modes from the config |
-| `windows/` | Lists, focuses and closes windows, through KWin or our GNOME extension |
+| `windows/` | Lists, focuses and closes windows, through KWin, our GNOME extension, Sway or Hyprland |
 | `../gnome-extension/` | That extension. It is part of the program |
 | `desktop.rs`, `launch.rs` | Reads desktop files, starts programs |
 | `matcher.rs`, `history.rs` | Search ranking, and how often things are used |
