@@ -18,6 +18,7 @@ mod windows;
 
 use std::io::{IsTerminal, Read};
 use std::process::Command;
+use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, anyhow, bail};
@@ -39,15 +40,23 @@ Several modes share one list.";
 /// Set for the copy of rofinq that systemd starts.
 const RELAUNCHED: &str = "ROFINQ_RELAUNCHED";
 
-/// Prints how long something took if `ROFINQ_TIMING` is set.
-pub fn timing(what: &str, since: Instant) {
+static STARTED: OnceLock<Instant> = OnceLock::new();
+
+/// If `ROFINQ_TIMING` is set, prints when a step ended, counted from the start
+/// of rofinq, and how long it took since `step`. Returns the time now, for the
+/// next step.
+pub fn timing(what: &str, step: Instant) -> Instant {
+    let now = Instant::now();
     if std::env::var_os("ROFINQ_TIMING").is_some() {
-        eprintln!("{:6.1} ms  {what}", since.elapsed().as_secs_f64() * 1000.0);
+        let ms = |since: Instant| (now - since).as_secs_f64() * 1000.0;
+        let started = *STARTED.get_or_init(|| step);
+        eprintln!("{:7.1} ms {:>+7.1} ms  {what}", ms(started), ms(step));
     }
+    now
 }
 
 fn main() -> Result<()> {
-    let started = Instant::now();
+    let started = *STARTED.get_or_init(Instant::now);
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         ["theme", "preview", theme, ref rest @ ..] if rest.len() <= 3 => {
@@ -84,6 +93,7 @@ fn open(arguments: &[&str], started: Instant) -> Result<()> {
         return relaunch(arguments);
     }
     let config = Config::load();
+    let step = timing("config loaded", started);
     let request = Request::parse(arguments, config.as_ref().unwrap_or(&Config::default()));
     // An unknown mode may be one from a config that does not load.
     let request = match (request, &config) {
@@ -92,7 +102,7 @@ fn open(arguments: &[&str], started: Instant) -> Result<()> {
     };
     let chosen = request.and_then(|request| {
         let reads_stdin = request.reads_stdin();
-        Ok(show(request, config, started)? || !reads_stdin)
+        Ok(show(request, config, step)? || !reads_stdin)
     });
     match chosen.inspect_err(|e| notify(&format!("{e:#}"))) {
         Ok(true) => Ok(()),
@@ -135,7 +145,8 @@ fn notify(error: &str) {
 }
 
 /// Returns whether the user chose something.
-fn show(mut request: Request, config: Result<Config>, started: Instant) -> Result<bool> {
+fn show(mut request: Request, config: Result<Config>, step: Instant) -> Result<bool> {
+    let mut step = step;
     if request.reads_stdin() {
         if std::io::stdin().is_terminal() {
             bail!("stdin shows what you pipe into it, such as `ls | rofinq stdin`");
@@ -144,23 +155,28 @@ fn show(mut request: Request, config: Result<Config>, started: Instant) -> Resul
         let mut input = Vec::new();
         std::io::stdin().read_to_end(&mut input)?;
         request.input = String::from_utf8_lossy(&input).into_owned();
+        step = timing("stdin read", step);
     }
     let shows = format!("{:?} {:?}", request.modes, request.prompt);
-    let Some((instance, listener)) = instance::claim(&shows)? else { return Ok(false) };
+    let claimed = instance::claim(&shows)?;
+    let step = timing("waited for an open rofinq to close", step);
+    let Some((instance, listener)) = claimed else { return Ok(false) };
     let connection = Connection::connect_to_env().context("connecting to Wayland")?;
+    let step = timing("connected to Wayland", step);
 
     // Reading items, fonts and the theme goes on while the compositor answers.
     let items = std::thread::spawn(move || {
         let usable = config.as_ref().ok().cloned().unwrap_or_default();
         let (sheet, theme_error) = theme::load_or_default(&usable);
+        let themed = timing("theme loaded", step);
         let session = Session::open(&request, &config, theme_error);
-        timing("items ready", started);
+        timing("items ready", themed);
         Ok::<_, anyhow::Error>((session?, sheet, usable.icon_theme))
     });
     let fonts = std::thread::spawn(move || {
         let mut fonts = text::Fonts::new();
         fonts.family(&css::Style::initial(1.0).font);
-        timing("fonts ready", started);
+        timing("fonts ready", step);
         fonts
     });
     let prepare = || {
@@ -169,8 +185,11 @@ fn show(mut request: Request, config: Result<Config>, started: Instant) -> Resul
         let fonts = fonts.join().map_err(|_| anyhow!("reading fonts failed"))?;
         Ok((render::Renderer::new(sheet, fonts, icon_theme), session))
     };
-    let (mut session, key) = overlay::run(connection, listener, shows, prepare, started)?;
+    let (mut session, key) = overlay::run(connection, listener, shows, prepare, step)?;
     // From here on, starting rofinq again opens a new overlay.
     drop(instance);
-    key.map_or(Ok(false), |key| session.run(&key).map(|()| true))
+    let step = Instant::now();
+    let chosen = key.map_or(Ok(false), |key| session.run(&key).map(|()| true));
+    timing("action started", step);
+    chosen
 }

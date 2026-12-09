@@ -59,7 +59,10 @@ impl Session {
         let config = config.as_ref().ok().cloned().unwrap_or_default();
         let mut sources = Vec::new();
         for name in &request.modes {
-            match modes::create(name, request, &config) {
+            let step = std::time::Instant::now();
+            let mode = modes::create(name, request, &config);
+            crate::timing(&format!("mode {name} read"), step);
+            match mode {
                 Ok(mode) => {
                     let keys = config.keys(&*mode).or_else(|e| {
                         errors.push(describe(&e));
@@ -87,7 +90,9 @@ impl Session {
             page: 1,
             columns: 1,
         };
+        let step = std::time::Instant::now();
         session.search();
+        crate::timing("first search", step);
         Ok(session)
     }
 

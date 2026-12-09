@@ -109,7 +109,8 @@ struct Overlay {
     /// Less than one wheel step, left over from the last event.
     wheel: f64,
     redraw: bool,
-    started: Instant,
+    /// When the first frame was committed, to time how long it takes to appear.
+    committed: Option<Instant>,
     focused: bool,
     shown: bool,
     /// `Some` ends the loop, with the key to run.
@@ -124,7 +125,7 @@ pub fn run(
     listener: UnixListener,
     shows: String,
     prepare: impl FnOnce() -> Result<(Renderer, Session)>,
-    started: Instant,
+    step: Instant,
 ) -> Result<(Session, Option<String>)> {
     let (globals, queue) = registry_queue_init(&connection)?;
     let qh: QueueHandle<Overlay> = queue.handle();
@@ -169,7 +170,7 @@ pub fn run(
         }
     };
     connection.flush()?;
-    crate::timing("surface requested", started);
+    let step = crate::timing("surface requested", step);
 
     let mut event_loop: EventLoop<Overlay> = EventLoop::try_new()?;
     let handle = event_loop.handle();
@@ -202,7 +203,7 @@ pub fn run(
 
     let pool = SlotPool::new(4, &shm)?;
     let (renderer, session) = prepare()?;
-    crate::timing("items and fonts ready", started);
+    crate::timing("waited for items and fonts", step);
     let mut state = Overlay {
         connection,
         loop_handle: handle,
@@ -229,7 +230,7 @@ pub fn run(
         frame: None,
         wheel: 0.0,
         redraw: false,
-        started,
+        committed: None,
         focused: false,
         shown: false,
         done: None,
@@ -263,6 +264,7 @@ impl Overlay {
         let screen =
             ((width as f32 * scale).round() as u32, (height as f32 * scale).round() as u32);
         let frame = self.renderer.render(&self.session.view(), screen, scale);
+        let step = Instant::now();
         (self.session.first, self.session.page) = (frame.first, frame.page);
         self.session.columns = frame.columns;
 
@@ -311,19 +313,26 @@ impl Overlay {
         // Also applies what the window surface committed.
         self.cover.surface().commit();
         self.frame = Some(frame);
+        let committed = crate::timing("frame: copied and committed", step);
+        // Only the first frame matters for how long rofinq takes to appear.
+        self.committed.get_or_insert(committed);
         Ok(())
     }
 
     fn report_shown(&self) {
         if self.focused && self.shown {
-            crate::timing("shown with keyboard focus", self.started);
+            let committed = self.committed.unwrap_or_else(Instant::now);
+            crate::timing("shown with keyboard focus", committed);
         }
     }
 
     fn key(&mut self, event: &KeyEvent) {
         let plain = !(self.modifiers.ctrl || self.modifiers.alt || self.modifiers.logo);
         let text = event.utf8.as_deref().filter(|_| plain);
-        match self.session.press(&self.key_name(event.keysym), text) {
+        let step = Instant::now();
+        let outcome = self.session.press(&self.key_name(event.keysym), text);
+        crate::timing("key handled", step);
+        match outcome {
             Outcome::Nothing => {}
             Outcome::Redraw => self.redraw = true,
             Outcome::Cancel => self.done = Some(None),

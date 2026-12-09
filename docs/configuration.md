@@ -198,5 +198,8 @@ git switch "$branch"
 
 - **Errors** appear in the window. After it has closed, they are notifications.
 - **From SSH or a TTY**, rofinq opens on your desktop, with the help of systemd.
-- **`ROFINQ_TIMING=1 rofinq drun`** prints where the time goes.
+- **`ROFINQ_TIMING=1 rofinq drun`** prints where the time goes: when each step ended,
+  counted from the start, and how long it took. Steps that start with `frame:` repeat
+  for every frame. From a shortcut, write it to a file with
+  `sh -c 'ROFINQ_TIMING=1 rofinq drun 2>> ~/rofinq-timing.log'`.
 - **`rofinq windows`** prints the id, application and title of every window.

@@ -105,7 +105,7 @@ impl Renderer {
             }
             rows -= 1;
         };
-        crate::timing("layout", started);
+        let step = crate::timing("frame: layout", started);
 
         let size = tree.layout(root).unwrap().size;
         // Room for the shadow around the window.
@@ -129,9 +129,9 @@ impl Renderer {
             let names: Vec<&str> = icons.iter().map(|(name, _)| *name).collect();
             self.icons.load(&names, *size);
         }
-        crate::timing("icons", started);
+        let step = crate::timing("frame: icons", step);
         self.paint(&mut pixmap.as_mut(), &tree, root, origin, 1.0, &mut rows_at);
-        crate::timing("paint", started);
+        crate::timing("frame: paint", step);
 
         for (_, [left, top, right, bottom]) in &mut rows_at {
             (*left, *right, *top, *bottom) = (*left + x, *right + x, *top + y, *bottom + y);
