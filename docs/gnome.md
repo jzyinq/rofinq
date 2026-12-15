@@ -33,7 +33,7 @@ extension. With it, `rofinq window` works as on Plasma:
 - Enter switches to a window, also on another workspace. Shift+Delete closes it.
 - rofinq does not appear in the dock.
 
-Without the extension, `rofinq window drun` shows applications only, and
+Without the extension, `rofinq` and `rofinq window drun` show applications only, and
 `rofinq window` a notification. Both tell you what to run.
 
 **After an update of rofinq,** run `rofinq install-gnome-extension` again, and log out

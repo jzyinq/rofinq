@@ -76,6 +76,8 @@ check "launch is remembered" 1 "$(grep -c '"probe"' "$tmp/state/rofinq/drun-hist
 
 count=$(pgrep -cx kdialog); open; keys 44 44 25 28; sleep .7 # zzp
 check "without a mode, it launches applications" "$((count + 1))" "$(pgrep -cx kdialog)"
+before=$(second); open; keys 28
+check "and switches windows" "$before" "$(current)"
 open window; keys 42+111; sleep .3 # Shift+Delete on the previous one
 open drun; keys 44 44 25 42+28; sleep .7 # zzp, Shift+Enter
 check "Shift+Enter launches in a terminal" Terminal "$(current)"

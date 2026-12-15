@@ -27,7 +27,7 @@ pub struct Request {
 }
 
 impl Request {
-    /// Without any mode, this launches applications.
+    /// Without any mode, this shows windows and applications.
     pub fn parse(arguments: &[&str], config: &Config) -> Result<Self> {
         let mut request = Self::default();
         let mut arguments = arguments.iter();
@@ -46,7 +46,7 @@ impl Request {
             }
         }
         if request.modes.is_empty() {
-            request.modes.push("drun".to_owned());
+            request.modes.extend(["window", "drun"].map(String::from));
         }
         Ok(request)
     }
