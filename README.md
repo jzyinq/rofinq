@@ -111,7 +111,7 @@ window { border-radius: 16px; }
 |---|---|---|
 | KDE Plasma 6 | Yes | Yes |
 | [GNOME 50](docs/gnome.md), such as Ubuntu 26.04 | Yes | With an extension that rofinq installs |
-| Sway 1.12 | Yes | Yes |
+| Sway 1.12, only tested automatically so far. [Tell us](https://github.com/jzyinq/rofinq/issues) how it works for you | Yes | Yes |
 | Hyprland 0.57, also tested with 0.54 | Yes | Yes |
 | Others on Wayland | Untested. They may work | No |
 
