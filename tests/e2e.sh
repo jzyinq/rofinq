@@ -10,10 +10,21 @@ fi
 
 bin=$(cd "$(dirname "$0")/.." && pwd)/target/release
 tmp=$(mktemp -d)
-trap 'kill $(jobs -p) 2> /dev/null; sleep .3; rm -rf "$tmp"' EXIT
+# Services that D-Bus starts carry ROFINQ_E2E_SERVICE. They would outlive the test, and
+# keep its output open.
+services() {
+    for dir in /proc/[0-9]*; do
+        tr '\0' '\n' < "$dir/environ" 2> /dev/null | grep -qx ROFINQ_E2E_SERVICE=1 && echo "${dir#/proc/}"
+    done
+}
+trap 'kill $(jobs -p) $(services) 2> /dev/null; sleep .3; rm -rf "$tmp"' EXIT
 export HOME=$tmp ROFINQ_SOCKET=$tmp/socket XDG_CONFIG_HOME=$tmp/config XDG_DATA_HOME=$tmp/data
 export XDG_STATE_HOME=$tmp/state XDG_CACHE_HOME=$tmp/cache XDG_CURRENT_DESKTOP=KDE LANG=C.UTF-8
 unset DISPLAY
+# Otherwise they start with the environment of the real desktop, and show up there.
+dbus-update-activation-environment HOME XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME \
+    XDG_CACHE_HOME XDG_CURRENT_DESKTOP LANG DISPLAY= WAYLAND_DISPLAY=rofinq-test \
+    QT_QPA_PLATFORM=wayland ROFINQ_E2E_SERVICE=1
 mkdir -p "$tmp"/{bin,config/rofinq,data/applications}
 printf '[General]\nColorScheme=BreezeDark\n[Icons]\nTheme=breeze-dark\n' > "$tmp/config/kdeglobals"
 
