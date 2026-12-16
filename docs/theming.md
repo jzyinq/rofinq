@@ -1,25 +1,51 @@
 # Theming
 
+`rofinq themes` lists the built-in themes and your own, with the one in use at the top.
+Enter applies the selected one at once, and rofinq stays open, so you can try the next
+one. It sets `theme` in [`config.toml`](configuration.md), and keeps the rest of the
+file as it is. Escape closes it.
+
+## Built-in themes
+
+| | |
+|---|---|
+| `breeze-dark`, the default. Every other theme starts from [this one](../themes/breeze-dark.css) | ![Breeze in dark colors](images/breeze-dark.png) |
+| [`breeze-light`](../themes/breeze-light.css) only changes variables | ![Light theme](images/breeze-light.png) |
+| [`breeze-compact`](../themes/breeze-compact.css) has small icons and one line per item | ![Small rows](images/breeze-compact.png) |
+| [`ubuntu`](../themes/ubuntu.css) looks like Ubuntu 26.04, with the Ubuntu Sans font if you have it | ![Orange accent and round corners](images/ubuntu.png) |
+| [`cyberpunk`](../themes/cyberpunk.css) glows in neon colors | ![Neon colors on purple](images/cyberpunk.png) |
+| [`terminal`](../themes/terminal.css) puts each item on one line, without icons | ![Green text on black](images/terminal.png) |
+| [`monochrome`](../themes/monochrome.css) is black and white, like a plain terminal | ![White text on black](images/monochrome.png) |
+| [`grid`](../themes/grid.css) is a grid of big icons | ![Big icons in a grid](images/grid.png) |
+
+To change one, copy it to your themes folder under another name, and start from there.
+
+## Your own
+
 A theme is one CSS file in `~/.config/rofinq/themes/`. It is applied on top of
 [`breeze-dark.css`](../themes/breeze-dark.css), so it only contains what is different.
 Themes cannot run code.
 
-## Make a theme
+### Make a theme
 
 1. Create `~/.config/rofinq/themes/<name>.css`:
 
    ```css
+   /* Red, with round corners. */
    :root { --accent: #ff5555; }
    window { border-radius: 16px; }
    ```
+
+   A comment at the very top describes the theme in `rofinq themes`.
 
 2. Run `rofinq theme preview <name> out.png` and look at the picture. It needs no
    desktop, so it also works over SSH and for coding agents. It shows three windows:
    a normal list, unusual items such as very long titles, and an error.
 3. Repeat until it looks right. A mistake is an error with its line, never ignored.
-4. Set `theme = "<name>"` in [`config.toml`](configuration.md). The next time rofinq
-   opens, it uses the new theme. If it is broken, rofinq uses the default one and
-   shows the error.
+4. Choose it in `rofinq themes`, or set `theme = "<name>"` in
+   [`config.toml`](configuration.md). A broken theme shows its error in
+   `rofinq themes`, and is not applied. If it breaks later, rofinq uses the default
+   one and shows the error.
 
 `preview` also takes a path, a mode and a scale:
 `rofinq theme preview ./mine.css out.png window 2`. The mode `combi` stands for
@@ -39,7 +65,7 @@ window
 │       ├── text
 │       │   ├── title
 │       │   └── subtitle not every item has one
-│       └── mode         "Window", "App" or "Command", only with several modes
+│       └── mode         "Window", "App", "Command" or "Theme", only with several modes
 └── legend               the keys for the selected row
     └── hint             one for each key
         ├── key
@@ -50,7 +76,7 @@ window
 
 - Elements, `*`, lists (`title, subtitle`) and descendants (`row:selected title`).
 - `:selected` for the selected row.
-- `window.drun`, `window.window` and `window.run` for one mode, and `window.combi` for
+- `window.drun`, `window.window`, `window.run` and `window.themes` for one mode, and `window.combi` for
   several in one list:
   `window.run icon { display: none; }`. `stdin` and your own modes are classes too
 - `row.window`, `row.drun` and `row.run` for one kind of row in that list:
@@ -91,11 +117,7 @@ Not supported: `@` rules, nesting, `calc()`, `em`, images, animations, grid,
 
 ## Examples
 
-| | |
-|---|---|
-| [`breeze-light.css`](../themes/breeze-light.css) only changes variables | ![Light theme](images/breeze-light.png) |
-| [`terminal.css`](../themes/terminal.css) puts each item on one line, without icons | ![Green text on black](images/terminal.png) |
-| [`grid.css`](examples/grid.css) is a grid of big icons. To use it, copy it to your themes | ![Big icons in a grid](images/grid.png) |
+The [built-in themes](#built-in-themes) are examples too. Smaller ones:
 
 ```css
 /* At the bottom of the screen */

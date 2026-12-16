@@ -16,11 +16,67 @@ use crate::text::Fonts;
 
 pub const DEFAULT: &str = "breeze-dark";
 
-const BUILT_IN: [(&str, &str); 3] = [
+const BUILT_IN: [(&str, &str); 8] = [
     (DEFAULT, include_str!("../themes/breeze-dark.css")),
     ("breeze-light", include_str!("../themes/breeze-light.css")),
+    ("breeze-compact", include_str!("../themes/breeze-compact.css")),
+    ("ubuntu", include_str!("../themes/ubuntu.css")),
+    ("cyberpunk", include_str!("../themes/cyberpunk.css")),
     ("terminal", include_str!("../themes/terminal.css")),
+    ("monochrome", include_str!("../themes/monochrome.css")),
+    ("grid", include_str!("../themes/grid.css")),
 ];
+
+/// A theme to choose from.
+#[derive(Debug, Clone)]
+pub struct Theme {
+    /// What `theme` in the config says.
+    pub name: String,
+    /// The first comment of the file.
+    pub description: String,
+    /// Empty for a built-in theme.
+    pub path: String,
+}
+
+/// The built-in themes, then those in the themes folder. A file there replaces a
+/// built-in theme of the same name, as in `load`.
+pub fn list() -> Vec<Theme> {
+    let theme = |name: &str, text: &str, path: String| Theme {
+        name: name.to_owned(),
+        description: description(text),
+        path,
+    };
+    let mut themes: Vec<Theme> =
+        BUILT_IN.iter().map(|(name, text)| theme(name, text, String::new())).collect();
+    let Ok(dir) = xdg_dir("XDG_CONFIG_HOME", ".config").map(|d| d.join("rofinq/themes")) else {
+        return themes;
+    };
+    let mut files: Vec<PathBuf> = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| Some(entry.ok()?.path()))
+        .filter(|path| path.extension().is_some_and(|e| e == "css"))
+        .collect();
+    files.sort();
+    for path in files {
+        let Some(name) = path.file_stem().and_then(|s| s.to_str()) else { continue };
+        // A broken file still shows up, so that choosing it shows the error.
+        let text = std::fs::read_to_string(&path).unwrap_or_default();
+        let found = theme(name, &text, path.display().to_string());
+        match themes.iter_mut().find(|t| t.name == name) {
+            Some(built_in) => *built_in = found,
+            None => themes.push(found),
+        }
+    }
+    themes
+}
+
+/// The text of the first comment, if the file starts with one.
+fn description(css: &str) -> String {
+    let Some(comment) = css.trim_start().strip_prefix("/*") else { return String::new() };
+    let comment = comment.split_once("*/").map_or("", |(comment, _)| comment);
+    comment.split_whitespace().collect::<Vec<_>>().join(" ")
+}
 
 /// Loads a theme by name or, if it contains a `/` or ends in `.css`, by path. The
 /// config defines which classes exist.
@@ -76,6 +132,7 @@ pub fn preview(theme: &str, output: &Path, mode: &str, scale: f32) -> Result<()>
     let hints: &[(&str, &str)] = match items[1].mode.as_str() {
         "window" => &[("Enter", "Switch"), ("Shift+Delete", "Close")],
         "drun" => &[("Enter", "Launch"), ("Shift+Enter", "Launch in terminal"), ("Ctrl+E", "Edit")],
+        modes::THEMES => &[("Enter", "Apply")],
         _ => &[("Enter", "Run"), ("Shift+Enter", "Run in terminal")],
     };
     let view = |query, error, items, selected| View {
@@ -173,6 +230,14 @@ fn sample(mode: &str) -> Vec<Item> {
             .map(|program| item(["run", "Command"], program, "Run command", "utilities-terminal"))
             .into_iter()
             .collect(),
+        modes::THEMES => BUILT_IN
+            .iter()
+            .enumerate()
+            .map(|(i, (name, text))| {
+                let about = modes::themes::subtitle(&description(text), i == 0);
+                item([modes::THEMES, "Theme"], name, &about, "preferences-desktop-theme")
+            })
+            .collect(),
         modes::COMBI => windows.chain(apps).collect(),
         own => apps.map(|app| Item { mode: own.to_owned(), ..app }).collect(),
     }
@@ -196,9 +261,16 @@ mod tests {
     #[test]
     fn themes_load() {
         let config = Config::default();
-        for (name, _) in BUILT_IN {
+        for (name, text) in BUILT_IN {
             load(name, &config).unwrap();
+            assert!(!description(text).is_empty(), "{name} needs a comment at the top");
         }
-        load(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/examples/grid.css"), &config).unwrap();
+    }
+
+    #[test]
+    fn describes_themes() {
+        assert_eq!(description("\n/* One\n   line. */\n/* Not this */"), "One line.");
+        assert_eq!(description("window {}\n/* Too late */"), "");
+        assert_eq!(description("/* Unclosed"), "");
     }
 }

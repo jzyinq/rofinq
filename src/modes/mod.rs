@@ -1,6 +1,7 @@
 pub mod custom;
 pub mod drun;
 pub mod run;
+pub mod themes;
 pub mod window;
 
 use anyhow::{Context, Result, bail};
@@ -8,9 +9,11 @@ use anyhow::{Context, Result, bail};
 use crate::config::Config;
 use crate::history::History;
 
-pub const NAMES: [&str; 4] = ["window", "drun", "run", STDIN];
+pub const NAMES: [&str; 5] = ["window", "drun", "run", STDIN, THEMES];
 /// Shows what is piped into rofinq.
 pub const STDIN: &str = "stdin";
+/// Chooses a theme.
+pub const THEMES: &str = "themes";
 /// What themes call several modes in one list.
 pub const COMBI: &str = "combi";
 
@@ -77,6 +80,7 @@ pub fn create(name: &str, request: &Request, config: &Config) -> Result<Box<dyn 
         "drun" => Box::new(drun::DrunMode::new()?),
         "run" => Box::new(run::RunMode::new(config)?),
         STDIN => Box::new(custom::CustomMode::stdin(&request.input)),
+        THEMES => Box::new(themes::ThemesMode::new(config)),
         _ => {
             let settings = config.modes.get(name).context("there is no such mode")?;
             Box::new(custom::CustomMode::new(name, settings, config)?)
@@ -107,6 +111,10 @@ pub trait Mode: Send {
     /// The row to preselect when nothing has been typed.
     fn initial_row(&self) -> usize {
         0
+    }
+    /// Whether an action happens while the overlay stays open, and changes how it looks.
+    fn stays_open(&self, _action: &str) -> bool {
+        false
     }
     fn run(&mut self, action: &str, id: &str, config: &Config) -> Result<()>;
 }

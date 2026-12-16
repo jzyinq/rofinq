@@ -13,4 +13,8 @@ draw() {
 draw breeze-dark breeze-dark combi 1520:1200:520:220
 draw breeze-light breeze-light drun 1520:1200:520:220
 draw terminal terminal drun 1800:1160:380:220
-draw grid docs/examples/grid.css drun 1880:1020:340:220
+draw breeze-compact breeze-compact drun 1160:1130:700:220
+draw ubuntu ubuntu combi 1560:1260:500:220
+draw cyberpunk cyberpunk drun 1600:1200:480:220
+draw monochrome monochrome drun 1680:1040:440:220
+draw grid grid drun 1880:1020:340:220

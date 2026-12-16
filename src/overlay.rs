@@ -339,11 +339,21 @@ impl Overlay {
         let step = Instant::now();
         let outcome = self.session.press(&self.key_name(event.keysym), text);
         crate::timing("key handled", step);
+        self.handle(outcome);
+    }
+
+    fn handle(&mut self, outcome: Outcome) {
         match outcome {
             Outcome::Nothing => {}
             Outcome::Redraw => self.redraw = true,
             Outcome::Cancel => self.done = Some(None),
             Outcome::Run(key) => self.done = Some(Some(key)),
+            Outcome::Apply(key) => {
+                if let Some(sheet) = self.session.apply(&key) {
+                    self.renderer.set_sheet(sheet);
+                }
+                self.redraw = true;
+            }
             Outcome::Paste => self.paste(),
         }
     }
@@ -422,10 +432,13 @@ impl PointerHandler for Overlay {
                     };
                     if let Some((item, _)) = frame.rows.iter().find(|(_, area)| hit(area)) {
                         self.session.select(*item);
-                        if self.session.has_key("Enter") {
-                            self.done = Some(Some("Enter".into()));
-                        }
                         self.redraw = true;
+                        // Like Enter, if it does something.
+                        if self.session.has_key("Enter") {
+                            let outcome = self.session.press("Enter", None);
+                            self.handle(outcome);
+                            return;
+                        }
                     } else if !hit(&frame.window) {
                         self.done = Some(None);
                     }

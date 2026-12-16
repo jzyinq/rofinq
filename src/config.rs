@@ -72,7 +72,7 @@ pub type Keys = BTreeMap<String, Action>;
 
 impl Config {
     pub fn load() -> Result<Self> {
-        let path = xdg_dir("XDG_CONFIG_HOME", ".config")?.join("rofinq/config.toml");
+        let path = path()?;
         match std::fs::read_to_string(&path) {
             Ok(text) => Self::parse(&text).with_context(|| path.display().to_string()),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
@@ -181,6 +181,67 @@ impl Action {
     }
 }
 
+fn path() -> Result<PathBuf> {
+    Ok(xdg_dir("XDG_CONFIG_HOME", ".config")?.join("rofinq/config.toml"))
+}
+
+/// Sets `theme` in config.toml, and leaves the rest of the file as it is.
+pub fn save_theme(theme: &str) -> Result<()> {
+    let path = path()?;
+    let text = match std::fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(e) => return Err(e).with_context(|| path.display().to_string()),
+    };
+    let text = with_theme(&text, theme).with_context(|| path.display().to_string())?;
+    // If the config is a link, such as into a dotfiles repository, change what it points to.
+    let target = std::fs::canonicalize(&path).unwrap_or_else(|_| path.clone());
+    let write = || {
+        if let Some(dir) = target.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        // Renamed in place, so that it is never half written.
+        let new = target.with_extension("toml.new");
+        std::fs::write(&new, text)?;
+        std::fs::rename(&new, &target)
+    };
+    write().with_context(|| format!("saving {}", target.display()))
+}
+
+/// The config with another theme. Only the `theme` line changes, or one is added at
+/// the top.
+fn with_theme(text: &str, theme: &str) -> Result<String> {
+    let mut before: toml::Table =
+        text.parse().context("this is not valid TOML, so rofinq does not change it")?;
+    let line = format!("theme = {}\n", toml::Value::String(theme.to_owned()));
+    let mut changed = String::new();
+    let (mut found, mut settings) = (false, true);
+    for current in text.split_inclusive('\n') {
+        let trimmed = current.trim_start();
+        // Settings come before the first [section].
+        settings &= !trimmed.starts_with('[');
+        let is_theme =
+            trimmed.strip_prefix("theme").is_some_and(|r| r.trim_start().starts_with('='));
+        if settings && is_theme && !found {
+            changed.push_str(&line);
+            found = true;
+        } else {
+            changed.push_str(current);
+        }
+    }
+    if !found {
+        changed.insert_str(0, &line);
+    }
+    // Anything unusual, such as a quoted key, would end up different.
+    let mut after: toml::Table = changed.parse().unwrap_or_default();
+    let set = after.remove("theme").is_some_and(|value| value.as_str() == Some(theme));
+    before.remove("theme");
+    if !set || after != before {
+        bail!("rofinq could not change it. Set `theme = {:?}` yourself", theme);
+    }
+    Ok(changed)
+}
+
 /// Replaces a leading `~/`.
 pub fn expand_home(path: &str) -> PathBuf {
     match (path.strip_prefix("~/"), std::env::var_os("HOME")) {
@@ -255,5 +316,17 @@ mod tests {
         for bad in ["x", "Shift+x", "Hyper+Enter", "F13", "", "Ctrl+"] {
             assert!(normalize_key(bad).is_err(), "{bad:?}");
         }
+    }
+
+    #[test]
+    fn changes_the_theme() {
+        assert_eq!(with_theme("", "grid").unwrap(), "theme = \"grid\"\n");
+        let text = "# Mine\n  theme = 'old'\nicon_theme = \"x\"\n\n[modes.a]\ntheme = 1\n";
+        let expected = "# Mine\ntheme = \"new\"\nicon_theme = \"x\"\n\n[modes.a]\ntheme = 1\n";
+        assert_eq!(with_theme(text, "new").unwrap(), expected);
+        let added = with_theme("[keys.window]\nEnter = \"close\"", "~/a \"b\".css").unwrap();
+        assert_eq!(added, "theme = '~/a \"b\".css'\n[keys.window]\nEnter = \"close\"");
+        assert!(with_theme("theme = ", "grid").is_err());
+        assert!(with_theme("\"theme\" = \"old\"", "grid").is_err());
     }
 }

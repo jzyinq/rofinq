@@ -1,0 +1,29 @@
+/* Like Ubuntu 26.04: dark Yaru colors, the orange accent and round corners. */
+
+:root {
+  --accent: #e95420;
+  --background: #2c2c2c;
+  --field: #3a3a3a;
+  --border: #ffffff1f;
+  --text: #ffffff;
+  --muted: #b8b8b8;
+  --error: #f66151;
+  --shadow: rgba(0, 0, 0, 0.5);
+}
+
+window {
+  width: 640px;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 16px;
+  font-family: "Ubuntu Sans", Ubuntu, system-ui;
+  font-size: 15px;
+}
+
+input { height: 42px; padding: 0 16px; border: 2px solid var(--accent); border-radius: 21px; }
+
+row { height: 50px; padding: 0 10px; border: none; border-radius: 10px; }
+row:selected { background: var(--accent); color: #ffffff; }
+row:selected subtitle, row:selected mode { color: #ffffffd0; }
+
+legend { padding: 0 8px; }

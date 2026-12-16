@@ -81,6 +81,11 @@ impl Renderer {
         Self { sheet, fonts, icons: Icons::new(icon_theme) }
     }
 
+    /// For another theme while the window is open.
+    pub fn set_sheet(&mut self, sheet: Stylesheet) {
+        self.sheet = sheet;
+    }
+
     /// Draws for a screen of the given physical size.
     pub fn render(&mut self, view: &View, screen: (u32, u32), scale: f32) -> Frame {
         let started = Instant::now();

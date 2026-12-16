@@ -1,0 +1,34 @@
+/* Neon magenta and cyan on deep purple, with sharp corners and a glow. */
+
+:root {
+  --accent: #ff2a6d;
+  --background: #0d0221f2;
+  --field: #1a0b3d;
+  --border: #05d9e8;
+  --text: #e8f9ff;
+  --muted: #7fd8e6;
+  --error: #fcee0a;
+  --selection: color-mix(in srgb, var(--accent) 25%, transparent);
+  --shadow: color-mix(in srgb, #05d9e8 45%, transparent);
+}
+
+window {
+  width: 680px;
+  padding: 10px;
+  border: 2px solid var(--border);
+  border-radius: 0;
+  box-shadow: 0 0 28px var(--shadow);
+  font-family: monospace;
+}
+
+input { border: 1px solid var(--accent); border-radius: 0; }
+input::before { content: ">>"; color: var(--accent); font-weight: bold; }
+placeholder { caret-color: var(--accent); }
+
+row { border-radius: 0; border-left: 3px solid transparent; }
+row:selected { background: var(--selection); border-color: var(--accent); }
+row:selected title { color: #fcee0a; font-weight: bold; }
+subtitle, mode { color: var(--muted); }
+
+legend { color: var(--muted); }
+key { color: var(--accent); }

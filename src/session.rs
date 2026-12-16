@@ -3,10 +3,11 @@
 use anyhow::{Context, Result, bail};
 
 use crate::config::{Action, Config, Keys};
+use crate::css::Stylesheet;
 use crate::launch::Launch;
 use crate::modes::{self, Item, MAX_ITEMS, Mode, Request};
 use crate::render::View;
-use crate::template;
+use crate::{template, theme};
 
 /// With several modes, how much a match counts for each mode that comes after its own.
 /// Enough to rank an open window above its app, but not a poor match above a good one.
@@ -24,7 +25,11 @@ pub struct Session {
     config: Config,
     /// Replaces the one of the mode.
     prompt: Option<String>,
-    /// A problem to show to the user, such as a broken config.
+    /// Problems to show to the user, such as a broken config.
+    errors: Vec<String>,
+    /// Kept apart, because applying another theme can solve it.
+    theme_error: Option<String>,
+    /// Both of them.
     error: Option<String>,
     query: String,
     /// Byte offset in `query`.
@@ -46,6 +51,8 @@ pub enum Outcome {
     Cancel,
     /// Close, then call `run` with this key.
     Run(String),
+    /// Call `apply` with this key, and stay open.
+    Apply(String),
 }
 
 impl Session {
@@ -73,15 +80,16 @@ impl Session {
                 Err(e) => errors.push(format!("{name}: {e:#}")),
             }
         }
-        errors.extend(theme_error);
         if sources.is_empty() {
-            bail!(errors.join("\n"));
+            bail!(errors.iter().chain(&theme_error).cloned().collect::<Vec<_>>().join("\n"));
         }
         let mut session = Self {
             sources,
             config,
             prompt: request.prompt.clone(),
-            error: Some(errors.join(" ")).filter(|e| !e.is_empty()),
+            errors,
+            theme_error,
+            error: None,
             query: String::new(),
             caret: 0,
             items: Vec::new(),
@@ -90,10 +98,17 @@ impl Session {
             page: 1,
             columns: 1,
         };
+        session.join_errors();
         let step = std::time::Instant::now();
         session.search();
         crate::timing("first search", step);
         Ok(session)
+    }
+
+    fn join_errors(&mut self) {
+        let all: Vec<&String> = self.errors.iter().chain(&self.theme_error).collect();
+        self.error =
+            (!all.is_empty()).then(|| all.iter().map(|e| e.as_str()).collect::<Vec<_>>().join(" "));
     }
 
     pub fn view(&self) -> View<'_> {
@@ -156,6 +171,16 @@ impl Session {
         self.step(lines * self.columns as isize);
     }
 
+    /// Up and Down keep the column, and do nothing past the first or last line.
+    fn vertical(&mut self, lines: isize) {
+        let columns = self.columns.max(1);
+        let last = self.items.len().saturating_sub(1);
+        let line = (self.selected / columns).checked_add_signed(lines);
+        if let Some(line) = line.filter(|line| *line <= last / columns) {
+            self.selected = (line * columns + self.selected % columns).min(last);
+        }
+    }
+
     fn step(&mut self, by: isize) {
         let last = self.items.len().saturating_sub(1);
         self.selected = self.selected.saturating_add_signed(by).min(last);
@@ -202,19 +227,28 @@ impl Session {
     /// Handles a key, named as by `normalize_key`, and the text it types.
     pub fn press(&mut self, key: &str, text: Option<&str>) -> Outcome {
         if self.has_key(key) {
-            return if self.items.is_empty() { Outcome::Nothing } else { Outcome::Run(key.into()) };
+            return if self.items.is_empty() {
+                Outcome::Nothing
+            } else if self.stays_open(key) {
+                Outcome::Apply(key.into())
+            } else {
+                Outcome::Run(key.into())
+            };
         }
         let page = self.page as isize;
         match key {
             "Escape" => return Outcome::Cancel,
             "Ctrl+V" | "Shift+Insert" => return Outcome::Paste,
-            "Up" => self.scroll(-1),
-            "Down" => self.scroll(1),
+            "Up" => self.vertical(-1),
+            "Down" => self.vertical(1),
             "PageUp" => self.step(-page),
             "PageDown" => self.step(page),
             // Nothing else uses these, and with columns there has to be a way sideways.
             "Tab" => self.step(1),
             "Shift+Tab" => self.step(-1),
+            // In a grid, they move sideways. Home, End and Ctrl move the caret.
+            "Left" if self.columns > 1 => self.step(-1),
+            "Right" if self.columns > 1 => self.step(1),
             "Left" => self.caret = self.left(false),
             "Right" => self.caret = self.right(false),
             "Ctrl+Left" => self.caret = self.left(true),
@@ -255,6 +289,32 @@ impl Session {
         }
     }
 
+    fn stays_open(&self, key: &str) -> bool {
+        let Some(item) = self.items.get(self.selected) else { return false };
+        let source = self.sources.iter().find(|s| s.mode.name() == item.mode);
+        source.is_some_and(|s| match s.keys.get(key) {
+            Some(Action::Mode(action)) => s.mode.stays_open(action),
+            _ => false,
+        })
+    }
+
+    /// Does what a key is bound to while the overlay is open, and returns the theme
+    /// that the config names now. On failure, the old one stays, with the error.
+    pub fn apply(&mut self, key: &str) -> Option<Stylesheet> {
+        let applied = self.run(key).and_then(|()| {
+            let config = Config::load()?;
+            theme::load(&config.theme, &config)
+        });
+        self.theme_error = applied.as_ref().err().map(describe);
+        self.join_errors();
+        // The rows say which theme is in use. The selection stays where it was.
+        let (selected, first) = (self.selected, self.first);
+        self.search();
+        self.selected = selected.min(self.items.len().saturating_sub(1));
+        self.first = first;
+        applied.ok()
+    }
+
     /// Whether a key does something with the selected item. Without one, whether
     /// it could.
     pub fn has_key(&self, key: &str) -> bool {
@@ -288,5 +348,23 @@ mod tests {
         assert_eq!(press(&["Ctrl+Right", "x"]), ("a bcx".into(), 5));
         assert_eq!(press(&["Ctrl+Backspace", "Home", "Delete"]), (" ".into(), 0));
         assert_eq!(press(&["Ctrl+Delete", "Backspace", "Delete", "Right"]), ("".into(), 0));
+    }
+
+    #[test]
+    fn moves_in_a_grid() {
+        let input = "a\nb\nc\nd\ne\nf\ng".into();
+        let request = Request { modes: vec!["stdin".into()], input, ..Default::default() };
+        let mut session = Session::open(&request, &Ok(Config::default()), None).unwrap();
+        session.columns = 3;
+        // a b c
+        // d e f
+        // g
+        let mut press = |keys: &[&str]| {
+            keys.iter()
+                .map(|key| (session.press(key, None), session.selected).1)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(press(&["Up", "Left", "Down", "Down", "Down", "Right"]), [0, 0, 3, 6, 6, 6]);
+        assert_eq!(press(&["Left", "Up", "Right", "Right", "Down"]), [5, 2, 3, 4, 6]);
     }
 }

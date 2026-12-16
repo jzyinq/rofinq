@@ -1,0 +1,16 @@
+/* Breeze, with small icons and one line per item, so that more fit. */
+
+window { width: 560px; gap: 6px; padding: 6px; border-radius: 6px; font-size: 13px; }
+
+input { height: 30px; padding: 0 8px; border-radius: 4px; }
+
+list { rows: 14; }
+row { height: 28px; gap: 8px; padding: 0 6px; border-radius: 4px; }
+icon { width: 20px; height: 20px; }
+text { flex-direction: row; align-items: center; gap: 10px; }
+title { flex-shrink: 0; max-width: 65%; }
+subtitle { flex-grow: 1; font-size: 11px; text-align: right; }
+mode { font-size: 11px; }
+
+empty { height: 28px; }
+legend { font-size: 10px; }
