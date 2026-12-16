@@ -38,7 +38,7 @@ pub fn list() -> Result<Vec<Window>> {
     match backend() {
         Backend::Gnome => gnome::list(),
         Backend::Hyprland => hyprland::list().map(with_icons),
-        Backend::Kwin => kwin::list(),
+        Backend::Kwin => kwin::list().map(with_icons),
         Backend::Sway => sway::list().map(with_icons),
     }
 }
@@ -81,10 +81,17 @@ fn backend() -> Backend {
     }
 }
 
-/// Sway and Hyprland do not know the icons of windows.
+/// Icons from desktop files, for windows without one. Sway and Hyprland do not know
+/// the icons of windows. KWin only knows names from the icon theme, and not the
+/// pictures that X11 programs and some others send themselves.
 fn with_icons(mut windows: Vec<Window>) -> Vec<Window> {
-    let icons = desktop::window_icons(windows.iter().map(|w| w.app_id.as_str()));
-    for window in &mut windows {
+    let missing = windows.iter().filter(|w| w.icon.is_empty()).map(|w| w.app_id.as_str());
+    let missing: Vec<&str> = missing.collect();
+    if missing.is_empty() {
+        return windows;
+    }
+    let icons = desktop::window_icons(missing.into_iter());
+    for window in windows.iter_mut().filter(|w| w.icon.is_empty()) {
         window.icon = icons.get(&window.app_id).cloned().unwrap_or_default();
     }
     windows
