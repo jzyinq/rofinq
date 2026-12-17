@@ -16,7 +16,7 @@ use crate::text::Fonts;
 
 pub const DEFAULT: &str = "breeze-dark";
 
-const BUILT_IN: [(&str, &str); 9] = [
+const BUILT_IN: [(&str, &str); 19] = [
     (DEFAULT, include_str!("../themes/breeze-dark.css")),
     ("breeze-light", include_str!("../themes/breeze-light.css")),
     ("breeze-compact", include_str!("../themes/breeze-compact.css")),
@@ -26,6 +26,16 @@ const BUILT_IN: [(&str, &str); 9] = [
     ("terminal", include_str!("../themes/terminal.css")),
     ("monochrome", include_str!("../themes/monochrome.css")),
     ("grid", include_str!("../themes/grid.css")),
+    ("dracula", include_str!("../themes/dracula.css")),
+    ("catppuccin-mocha", include_str!("../themes/catppuccin-mocha.css")),
+    ("catppuccin-latte", include_str!("../themes/catppuccin-latte.css")),
+    ("gruvbox", include_str!("../themes/gruvbox.css")),
+    ("tokyo-night", include_str!("../themes/tokyo-night.css")),
+    ("nord", include_str!("../themes/nord.css")),
+    ("solarized-dark", include_str!("../themes/solarized-dark.css")),
+    ("one-dark", include_str!("../themes/one-dark.css")),
+    ("kanagawa", include_str!("../themes/kanagawa.css")),
+    ("rose-pine", include_str!("../themes/rose-pine.css")),
 ];
 
 /// A theme to choose from.
@@ -133,7 +143,7 @@ pub fn preview(theme: &str, output: &Path, mode: &str, scale: f32) -> Result<()>
     let hints: &[(&str, &str)] = match items[1].mode.as_str() {
         "window" => &[("Enter", "Switch"), ("Shift+Delete", "Close")],
         "drun" => &[("Enter", "Launch"), ("Shift+Enter", "Launch in terminal"), ("Ctrl+E", "Edit")],
-        modes::THEMES => &[("Enter", "Apply")],
+        modes::THEME => &[("Enter", "Apply")],
         _ => &[("Enter", "Run"), ("Shift+Enter", "Run in terminal")],
     };
     let view = |query, error, items, selected| View {
@@ -231,12 +241,12 @@ fn sample(mode: &str) -> Vec<Item> {
             .map(|program| item(["run", "Command"], program, "Run command", "utilities-terminal"))
             .into_iter()
             .collect(),
-        modes::THEMES => BUILT_IN
+        modes::THEME => BUILT_IN
             .iter()
             .enumerate()
             .map(|(i, (name, text))| {
                 let about = modes::themes::subtitle(&description(text), i == 0);
-                item([modes::THEMES, "Theme"], name, &about, "preferences-desktop-theme")
+                item([modes::THEME, "Theme"], name, &about, "preferences-desktop-theme")
             })
             .collect(),
         modes::COMBI => windows.chain(apps).collect(),

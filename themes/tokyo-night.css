@@ -1,0 +1,19 @@
+/* Tokyo Night: blue and violet city lights on a dark night sky. */
+/* Colors from github.com/folke/tokyonight.nvim, Apache 2.0 license. */
+
+:root {
+  --accent: #7aa2f7;
+  --background: #1a1b26;
+  --field: #16161e;
+  --border: #414868;
+  --text: #c0caf5;
+  --muted: #a9b1d6;
+  --error: #f7768e;
+  --selection: #292e42;
+}
+
+window { border-radius: 10px; }
+row:selected { background: var(--selection); }
+row:selected title { color: var(--accent); }
+subtitle, mode, legend { color: #737aa2; }
+key { color: #bb9af7; }

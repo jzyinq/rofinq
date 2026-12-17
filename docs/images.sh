@@ -19,3 +19,13 @@ draw ubuntu-compact ubuntu-compact drun 1200:1130:680:220
 draw cyberpunk cyberpunk drun 1600:1200:480:220
 draw monochrome monochrome drun 1680:1040:440:220
 draw grid grid drun 1880:1020:340:220
+draw dracula dracula drun 1520:1200:520:220
+draw catppuccin-mocha catppuccin-mocha drun 1520:1200:520:220
+draw catppuccin-latte catppuccin-latte drun 1520:1200:520:220
+draw gruvbox gruvbox drun 1520:1200:520:220
+draw tokyo-night tokyo-night drun 1520:1200:520:220
+draw nord nord drun 1520:1200:520:220
+draw solarized-dark solarized-dark drun 1520:1200:520:220
+draw one-dark one-dark drun 1520:1200:520:220
+draw kanagawa kanagawa drun 1520:1200:520:220
+draw rose-pine rose-pine drun 1520:1200:520:220

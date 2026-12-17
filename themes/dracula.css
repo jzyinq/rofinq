@@ -1,0 +1,19 @@
+/* Dracula: purple and pink on dark gray. */
+/* Colors from draculatheme.com, MIT license. */
+
+:root {
+  --accent: #bd93f9;
+  --background: #282a36;
+  --field: #21222c;
+  --border: #44475a;
+  --text: #f8f8f2;
+  --muted: #9aa5ce;
+  --error: #ff5555;
+  --selection: #44475a;
+}
+
+window { border-radius: 10px; }
+
+row:selected { background: var(--selection); border-color: transparent; }
+row:selected title { color: #ff79c6; }
+key { color: #8be9fd; }

@@ -1,0 +1,20 @@
+/* Gruvbox Dark: warm retro yellow on brown-gray, with square corners. */
+/* Colors from github.com/morhetz/gruvbox, MIT license. */
+
+:root {
+  --accent: #fabd2f;
+  --background: #282828;
+  --field: #1d2021;
+  --border: #504945;
+  --text: #ebdbb2;
+  --muted: #a89984;
+  --error: #fb4934;
+  --selection: #3c3836;
+}
+
+window { border-radius: 2px; }
+input { border-radius: 2px; }
+row { border-radius: 0; border: none; border-left: 3px solid transparent; }
+row:selected { background: var(--selection); border-color: var(--accent); }
+row:selected title { color: var(--accent); }
+key { color: #fe8019; }

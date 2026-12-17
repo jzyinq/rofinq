@@ -1,6 +1,6 @@
 # Theming
 
-`rofinq themes` lists the built-in themes and your own, with the one in use at the top.
+`rofinq theme` lists the built-in themes and your own, with the one in use at the top.
 Enter applies the selected one at once, and rofinq stays open, so you can try the next
 one. It sets `theme` in [`config.toml`](configuration.md), and keeps the rest of the
 file as it is. Escape closes it.
@@ -18,6 +18,22 @@ file as it is. Escape closes it.
 | [`terminal`](../themes/terminal.css) puts each item on one line, without icons | ![Green text on black](images/terminal.png) |
 | [`monochrome`](../themes/monochrome.css) is black and white, like a plain terminal | ![White text on black](images/monochrome.png) |
 | [`grid`](../themes/grid.css) is a grid of big icons | ![Big icons in a grid](images/grid.png) |
+
+These use the colors of popular color schemes, so that rofinq matches your terminal and
+editor:
+
+| | |
+|---|---|
+| [`dracula`](../themes/dracula.css), Dracula: purple and pink on dark gray | ![Purple and pink on dark gray](images/dracula.png) |
+| [`catppuccin-mocha`](../themes/catppuccin-mocha.css), Catppuccin Mocha: soft pastels on dark blue-gray | ![Pastel colors on dark blue-gray](images/catppuccin-mocha.png) |
+| [`catppuccin-latte`](../themes/catppuccin-latte.css), Catppuccin Latte: the light flavor of Catppuccin | ![Pastel colors on light gray](images/catppuccin-latte.png) |
+| [`gruvbox`](../themes/gruvbox.css), Gruvbox: warm retro yellow, with square corners | ![Yellow on warm brown-gray](images/gruvbox.png) |
+| [`tokyo-night`](../themes/tokyo-night.css), Tokyo Night: blue and violet on a dark night sky | ![Blue on dark navy](images/tokyo-night.png) |
+| [`nord`](../themes/nord.css), Nord: frosty blue on arctic gray | ![Light blue on gray](images/nord.png) |
+| [`solarized-dark`](../themes/solarized-dark.css), Solarized Dark: calm blue on deep teal | ![Blue on dark teal](images/solarized-dark.png) |
+| [`one-dark`](../themes/one-dark.css), One Dark: Atom's blue accent on cool gray | ![Blue on gray](images/one-dark.png) |
+| [`kanagawa`](../themes/kanagawa.css), Kanagawa: muted ink colors from Hokusai's The Great Wave | ![Yellow on dark ink blue](images/kanagawa.png) |
+| [`rose-pine`](../themes/rose-pine.css), Rosé Pine: soft rose and iris on deep violet | ![Rose on dark violet](images/rose-pine.png) |
 
 To change one, copy it to your themes folder under another name, and start from there.
 
@@ -37,15 +53,15 @@ Themes cannot run code.
    window { border-radius: 16px; }
    ```
 
-   A comment at the very top describes the theme in `rofinq themes`.
+   A comment at the very top describes the theme in `rofinq theme`.
 
 2. Run `rofinq theme preview <name> out.png` and look at the picture. It needs no
    desktop, so it also works over SSH and for coding agents. It shows three windows:
    a normal list, unusual items such as very long titles, and an error.
 3. Repeat until it looks right. A mistake is an error with its line, never ignored.
-4. Choose it in `rofinq themes`, or set `theme = "<name>"` in
+4. Choose it in `rofinq theme`, or set `theme = "<name>"` in
    [`config.toml`](configuration.md). A broken theme shows its error in
-   `rofinq themes`, and is not applied. If it breaks later, rofinq uses the default
+   `rofinq theme`, and is not applied. If it breaks later, rofinq uses the default
    one and shows the error.
 
 `preview` also takes a path, a mode and a scale:
