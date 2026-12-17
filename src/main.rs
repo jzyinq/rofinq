@@ -30,11 +30,12 @@ use session::Session;
 
 const USAGE: &str = "\
 usage: rofinq [--prompt <text>] [mode]...
+       rofinq theme
        rofinq theme preview <name or file.css> [output.png] [mode] [scale]
        rofinq windows
        rofinq install-gnome-extension
 
-Modes: window, drun, run, stdin, themes, and your own from config.toml.
+Modes: window, drun, run, stdin, theme, and your own from config.toml.
 Several modes share one list. Without a mode, it is window and drun.";
 
 /// Set for the copy of rofinq that systemd starts.
@@ -83,7 +84,7 @@ fn main() -> Result<()> {
             Ok(())
         }
         ["install-gnome-extension"] => windows::install_extension(),
-        ["theme" | "windows", ..] => bail!(USAGE),
+        ["theme", "preview", ..] | ["windows", ..] => bail!(USAGE),
         ref arguments => open(arguments, started),
     }
 }

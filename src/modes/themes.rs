@@ -2,7 +2,7 @@
 
 use anyhow::{Context, Result, bail};
 
-use super::{Item, Mode, THEMES};
+use super::{Item, Mode, THEME};
 use crate::config::{self, Config};
 use crate::matcher::Matcher;
 use crate::theme::{self, Theme};
@@ -40,7 +40,7 @@ pub fn subtitle(description: &str, in_use: bool) -> String {
 
 impl Mode for ThemesMode {
     fn name(&self) -> &str {
-        THEMES
+        THEME
     }
 
     fn prompt(&self) -> &str {
@@ -78,7 +78,7 @@ impl Mode for ThemesMode {
         });
         let item = |(score, theme): (u32, &Theme)| {
             let item = Item {
-                mode: THEMES.to_owned(),
+                mode: THEME.to_owned(),
                 label: "Theme".to_owned(),
                 id: theme.name.clone(),
                 title: theme.name.clone(),

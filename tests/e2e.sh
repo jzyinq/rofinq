@@ -68,7 +68,7 @@ failed=0
 check() { if [ "$2" = "$3" ]; then echo "ok    $1"; else echo "FAIL  $1: expected '$2', got '$3'"; failed=1; fi; }
 current() { "$bin/rofinq" windows | head -1 | cut -f3 | sed 's/ — .*//'; }
 open() { "$bin/rofinq" "$@" 2>> "$tmp/log" & sleep .5; }
-running() { pgrep -cxf "$bin/rofinq (.* )?(window|drun|run|power|stdin|themes)"; }
+running() { pgrep -cxf "$bin/rofinq (.* )?(window|drun|run|power|stdin|theme)"; }
 second() { "$bin/rofinq" windows | sed -n 2p | cut -f3; }
 keys() { "$bin/examples/fakekey" "$@"; sleep .6; }
 shot() { [ -z "$SHOTS" ] || { sleep .3; spectacle -b -n -f -o "$SHOTS/$1.png"; sleep .3; }; }
@@ -196,14 +196,14 @@ rm "$tmp/config/rofinq/config.toml"
 
 themes=$tmp/config/rofinq/themes; mkdir -p "$themes"
 config=$tmp/config/rofinq/config.toml
-open themes; shot themes; keys 108 28 # Down, Enter
+open theme; shot themes; keys 108 28 # Down, Enter
 check "Enter applies a theme and stays open" '1 theme = "breeze-light"' "$(running) $(cat "$config")"
 shot theme-applied; keys 108 28 # Down, Enter
 check "and another one" 'theme = "breeze-compact"' "$(cat "$config")"
 keys 1
 printf '# Mine\n[keys.window]\nF3 = "close"\n' > "$config"
 printf 'row { colour: red; }\n' > "$themes/bad.css"
-open themes; keys 48 30 32 28 # bad, Enter
+open theme; keys 48 30 32 28 # bad, Enter
 check "a broken theme is not applied" "1 0" "$(running) $(grep -c theme "$config")"
 keys 14 14 14 50 24 49 24 28 1 # Backspace ×3, mono, Enter, Escape
 check "the rest of the config stays" 'theme = "monochrome"|# Mine|[keys.window]|F3 = "close"' "$(paste -sd'|' "$config")"
