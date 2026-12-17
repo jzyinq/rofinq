@@ -13,6 +13,7 @@ file as it is. Escape closes it.
 | [`breeze-light`](../themes/breeze-light.css) only changes variables | ![Light theme](images/breeze-light.png) |
 | [`breeze-compact`](../themes/breeze-compact.css) has small icons and one line per item | ![Small rows](images/breeze-compact.png) |
 | [`ubuntu`](../themes/ubuntu.css) looks like Ubuntu 26.04, with the Ubuntu Sans font if you have it | ![Orange accent and round corners](images/ubuntu.png) |
+| [`ubuntu-compact`](../themes/ubuntu-compact.css) is `ubuntu` with small icons and one line per item | ![Small orange rows](images/ubuntu-compact.png) |
 | [`cyberpunk`](../themes/cyberpunk.css) glows in neon colors | ![Neon colors on purple](images/cyberpunk.png) |
 | [`terminal`](../themes/terminal.css) puts each item on one line, without icons | ![Green text on black](images/terminal.png) |
 | [`monochrome`](../themes/monochrome.css) is black and white, like a plain terminal | ![White text on black](images/monochrome.png) |

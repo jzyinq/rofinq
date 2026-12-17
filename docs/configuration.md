@@ -56,7 +56,7 @@ These go at the top of the file, above any `[keys…]` section.
 
 | Setting | Default | |
 |---|---|---|
-| `theme` | `"breeze-dark"` | Also built in: `"breeze-light"`, `"breeze-compact"`, `"ubuntu"`, `"cyberpunk"`, `"terminal"`, `"monochrome"` and `"grid"`. Or [your own](theming.md): the name of a file in `~/.config/rofinq/themes/` without `.css`, or a path. `rofinq themes` sets it for you |
+| `theme` | `"breeze-dark"` | Also built in: `"breeze-light"`, `"breeze-compact"`, `"ubuntu"`, `"ubuntu-compact"`, `"cyberpunk"`, `"terminal"`, `"monochrome"` and `"grid"`. Or [your own](theming.md): the name of a file in `~/.config/rofinq/themes/` without `.css`, or a path. `rofinq themes` sets it for you |
 | `icon_theme` | your desktop's | The folder name of an icon theme |
 | `terminal` | the first one found | The command that runs something in a terminal, such as `["konsole", "--hold", "-e"]` |
 | `extra_path` | `["~/.local/bin"]` | Folders to search for programs, in addition to `$PATH` |

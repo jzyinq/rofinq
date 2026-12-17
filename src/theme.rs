@@ -16,11 +16,12 @@ use crate::text::Fonts;
 
 pub const DEFAULT: &str = "breeze-dark";
 
-const BUILT_IN: [(&str, &str); 8] = [
+const BUILT_IN: [(&str, &str); 9] = [
     (DEFAULT, include_str!("../themes/breeze-dark.css")),
     ("breeze-light", include_str!("../themes/breeze-light.css")),
     ("breeze-compact", include_str!("../themes/breeze-compact.css")),
     ("ubuntu", include_str!("../themes/ubuntu.css")),
+    ("ubuntu-compact", include_str!("../themes/ubuntu-compact.css")),
     ("cyberpunk", include_str!("../themes/cyberpunk.css")),
     ("terminal", include_str!("../themes/terminal.css")),
     ("monochrome", include_str!("../themes/monochrome.css")),

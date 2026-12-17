@@ -12,7 +12,7 @@ Hyprland, themed with CSS.
 - **Your own lists.** A few lines of config make a power menu or a list of servers, and
   scripts can pipe in anything.
 - **Themes are a few lines of CSS**, with a preview command that needs no desktop.
-  Easy for you, and for coding agents. Eight come with rofinq, and `rofinq themes`
+  Easy for you, and for coding agents. Nine come with rofinq, and `rofinq themes`
   switches between them.
 - **Light.** One 5 MB program that opens in about 20 ms, uses about 11 MB while it is
   open, and exits when you are done. There is no background process.
@@ -109,7 +109,7 @@ window { border-radius: 16px; }
 | **`breeze-light`** | **`terminal`** | **`grid`** |
 | ![Light theme](docs/images/breeze-light.png) | ![Green text on black](docs/images/terminal.png) | ![Big icons in a grid](docs/images/grid.png) |
 
-There is also `breeze-compact`, see [all themes](docs/theming.md#built-in-themes).
+There are also `breeze-compact` and `ubuntu-compact`, see [all themes](docs/theming.md#built-in-themes).
 
 ## Desktops
 

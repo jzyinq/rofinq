@@ -1,0 +1,36 @@
+/* Ubuntu, with small icons and one line per item, so that more fit. */
+
+:root {
+  --accent: #e95420;
+  --background: #2c2c2c;
+  --field: #3a3a3a;
+  --border: #ffffff1f;
+  --text: #ffffff;
+  --muted: #b8b8b8;
+  --error: #f66151;
+  --shadow: rgba(0, 0, 0, 0.5);
+}
+
+window {
+  width: 580px;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 12px;
+  font-family: "Ubuntu Sans", Ubuntu, system-ui;
+  font-size: 14px;
+}
+
+input { height: 34px; padding: 0 14px; border: 2px solid var(--accent); border-radius: 17px; }
+
+list { rows: 14; }
+row { height: 30px; gap: 8px; padding: 0 10px; border: none; border-radius: 8px; }
+row:selected { background: var(--accent); color: #ffffff; }
+row:selected subtitle, row:selected mode { color: #ffffffd0; }
+icon { width: 20px; height: 20px; }
+text { flex-direction: row; align-items: center; gap: 10px; }
+title { flex-shrink: 0; max-width: 65%; }
+subtitle { flex-grow: 1; font-size: 12px; text-align: right; }
+mode { font-size: 12px; }
+
+empty { height: 30px; }
+legend { padding: 0 8px; font-size: 11px; }
