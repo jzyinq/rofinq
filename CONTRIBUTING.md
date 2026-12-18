@@ -70,6 +70,7 @@ Every start is a new process:
 | `css.rs`, `theme.rs` | The CSS subset, finding layouts, colors and themes, `theme preview` |
 | `render.rs`, `text.rs`, `icons.rs` | Layout and drawing, fonts, icon themes |
 | `settings.rs` | The font and icons of the desktop |
+| `site/` | The website, rof.inq.pm: plain HTML without a build step. `docs/images.sh` draws its pictures |
 
 ## Rules
 

@@ -1,0 +1,32 @@
+# Deploys site/ (the rof.inq.pm landing page) to Cloudflare Pages.
+# Pushes to main publish to production; other branches and PRs from this repo get preview URLs.
+# Needs repo secrets CLOUDFLARE_API_TOKEN (Account → Cloudflare Pages: Edit) and CLOUDFLARE_ACCOUNT_ID.
+name: Site
+
+on:
+  push:
+    paths: ['site/**', '.github/workflows/site.yml']
+  pull_request:
+    paths: ['site/**', '.github/workflows/site.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: site-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    # Fork PRs don't get secrets; skip them instead of failing.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy site --project-name=rofinq --branch=${{ github.head_ref || github.ref_name }}

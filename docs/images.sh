@@ -1,5 +1,5 @@
 #!/bin/bash
-# Draws the pictures in docs/images again. Needs ffmpeg and a release build.
+# Draws the pictures in docs/images and site/img again. Needs ffmpeg and a release build.
 set -eu
 cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
@@ -30,3 +30,26 @@ for colors in breeze-dark breeze-light ubuntu dracula catppuccin-mocha catppucci
     # Small, because they show as small pictures in a table
     draw "colors/$colors" "classic+$colors" drun 760:600:260:110 1
 done
+
+# For the website: every layout in all colors. The same part of the screen, so that sizes
+# compare, but a little higher for compact, because the next window is close below it.
+mkdir -p site/img/looks
+web() {
+    target/release/rofinq theme preview "$2" "$tmp/full.png" "$3" 2 > /dev/null
+    ffmpeg -v error -y -i "$tmp/full.png" -vf "crop=1680:1260:440:$4,scale=1260:-1:flags=lanczos" \
+        -frames:v 1 -c:v libwebp -quality 82 "site/img/$1.webp"
+}
+for layout in classic compact rounded terminal; do
+    top=220; [ $layout != compact ] || top=140
+    for css in themes/colors/*.css; do
+        colors=$(basename "$css" .css)
+        look=$layout+$colors
+        # One name is both.
+        [ "$look" != terminal+terminal ] || look=terminal
+        web "looks/$layout-$colors" "$look" drun $top
+    done
+done
+web combi classic+breeze-dark combi 220
+web kde classic+breeze-dark kde 220
+web run classic+breeze-dark run 220
+web theme classic+breeze-dark theme 220

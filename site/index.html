@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>rofinq — window switcher and launcher for Wayland</title>
+  <meta name="description" content="A fast window switcher and application launcher for KDE Plasma, GNOME, Sway and Hyprland, themed with CSS. One small program that opens in about 20 ms.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/geist-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/rofinq.css">
+  <meta property="og:title" content="rofinq">
+  <meta property="og:description" content="A fast window switcher and application launcher for Wayland, themed with CSS.">
+  <meta property="og:url" content="https://rof.inq.pm/">
+</head>
+<body>
+  <!-- Shared with inq.pm: the Inq capsule and rofinq's 32×32 pixel icon. -->
+  <svg class="sprite" aria-hidden="true">
+    <defs>
+      <symbol id="i-capsule" viewBox="-4 -4 314 206">
+        <path class="cap" d="M95 0H211A95 95 0 0 1 256.36 178.47L233.5 195.5L222 190H95A95 95 0 1 1 95 0Z"/>
+        <g class="let">
+          <path d="M85.71 140H41V126.5L52 124.29V51.79L41 49.57V36H85.71V49.57L74.79 51.79V124.29L85.71 126.5Z"/>
+          <path d="M132.29 140H92.43V126.5L102 124.29V78.5L91.07 76.29V62.71H123.43L124.36 73.64Q128.21 67.79 133.86 64.54Q139.5 61.29 146.71 61.29Q157.86 61.29 164.29 68.64Q170.71 76 170.71 91.86V124.29L180.21 126.5V140H139.57V126.5L147.79 124.29V91.86Q147.79 84.86 144.96 81.89Q142.14 78.93 136.79 78.93Q132.79 78.93 129.82 80.54Q126.86 82.14 124.86 85.14V124.29L132.29 126.5Z"/>
+          <path d="M256.36 178.47L233.5 195.5L233.5 132.86Q230.14 137.21 225.68 139.36Q221.21 141.5 215.14 141.5Q205.86 141.5 199.21 136.75Q192.57 132 189.07 123.36Q185.57 114.71 185.57 103.29V101.79Q185.57 89.64 189.07 80.54Q192.57 71.43 199.18 66.36Q205.79 61.29 215 61.29Q221.86 61.29 226.61 64.18Q231.36 67.07 234.79 72.21L236.57 62.71H256.36V178.47ZM222 124.07Q225.71 124.07 228.68 122.64Q231.64 121.21 233.5 118.29V85.29Q231.64 82.14 228.75 80.46Q225.86 78.79 222.14 78.79Q217.21 78.79 214.18 81.68Q211.14 84.57 209.79 89.71Q208.43 94.86 208.43 101.79V103.29Q208.43 113 211.46 118.54Q214.5 124.07 222 124.07Z"/>
+        </g>
+      </symbol>
+      <symbol id="i-rof" viewBox="0 0 32 32" shape-rendering="crispEdges">
+        <rect x="3" y="3" width="26" height="26" fill="#0a0b0c"/>
+        <rect x="4" y="4" width="24" height="24" fill="#2a2c30"/>
+        <rect x="4" y="4" width="24" height="4" fill="#4b5b70"/>
+        <rect x="6" y="10" width="20" height="4" fill="#121315"/>
+        <rect x="7" y="11" width="1" height="2" fill="#e9e6df"/>
+        <rect x="9" y="11" width="6" height="2" fill="#9b9890"/>
+        <rect x="6" y="16" width="20" height="3" fill="#f2a83b"/>
+        <rect x="7" y="17" width="2" height="1" fill="#1b1204"/>
+        <rect x="10" y="17" width="10" height="1" fill="#1b1204"/>
+        <rect x="7" y="21" width="2" height="1" fill="#9b9890"/>
+        <rect x="10" y="21" width="12" height="1" fill="#9b9890"/>
+        <rect x="7" y="24" width="2" height="1" fill="#9b9890"/>
+        <rect x="10" y="24" width="8" height="1" fill="#9b9890"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <!-- The page is one maximised window from the inq.pm desktop, with the tabs of a
+       property sheet. Without JavaScript, the tabs are links and all sheets show. -->
+  <div class="window">
+    <header class="titlebar">
+      <svg aria-hidden="true"><use href="#i-rof"/></svg>
+      <span class="title">rofinq — window switcher and launcher</span>
+      <a class="cap-btn" href="https://inq.pm" title="Minimise to inq.pm" aria-label="Minimise to inq.pm">_</a>
+      <a class="cap-btn restore" href="https://inq.pm/#rofinq" title="Restore on the inq.pm desktop" aria-label="Restore on the inq.pm desktop">❐</a>
+      <a class="cap-btn close" href="https://inq.pm" title="Close" aria-label="Close, back to inq.pm">×</a>
+    </header>
+
+    <nav class="menubar" aria-label="Links">
+      <a href="https://github.com/jzyinq/rofinq/releases/latest">Download</a>
+      <a href="https://github.com/jzyinq/rofinq/blob/main/docs/configuration.md">Reference</a>
+      <a href="https://github.com/jzyinq/rofinq/issues">Issues</a>
+      <a href="https://github.com/jzyinq/rofinq">GitHub</a>
+    </nav>
+
+    <nav class="tabs" aria-label="Sections">
+      <a id="tab-general" href="#general">General</a>
+      <a id="tab-modes" href="#modes">Modes</a>
+      <a id="tab-looks" href="#looks">Looks</a>
+      <a id="tab-keys" href="#keys">Keys</a>
+      <a id="tab-install" href="#install">Install</a>
+    </nav>
+
+    <main class="pane sheet-pane">
+      <section class="sheet" id="general" aria-labelledby="tab-general">
+        <div class="hero">
+          <div class="pitch">
+            <div class="app-head">
+              <svg class="app-icon" aria-hidden="true"><use href="#i-rof"/></svg>
+              <a class="wordmark" href="/" aria-label="rofinq"><span class="stem" aria-hidden="true">rof</span><svg aria-hidden="true"><use href="#i-capsule"/></svg></a>
+            </div>
+            <h1>Switch windows.<br>Launch anything.</h1>
+            <p class="lead">Press a key, type a few letters, press Enter. rofinq finds open windows, applications, commands and your own lists, opens in about 20 ms, and is gone when you are done.</p>
+            <div class="actions">
+              <a class="btn default" href="https://github.com/jzyinq/rofinq/releases/latest">Download</a>
+              <a class="btn" href="https://github.com/jzyinq/rofinq">Source code</a>
+            </div>
+            <p class="small">KDE Plasma, GNOME, Sway and Hyprland on Wayland · Free and open source (MIT)</p>
+          </div>
+          <div class="demo">
+            <img src="/img/combi.webp" width="1260" height="945" alt="rofinq with open windows and applications in one list. The legend at the bottom shows the keys for the selected row.">
+          </div>
+        </div>
+
+        <fieldset>
+          <legend><h2>What it does</h2></legend>
+          <div class="grid">
+            <article>
+              <h3>One list for everything</h3>
+              <p><code>rofinq window drun</code> finds open windows and applications together. Combine any modes, in any order. <a href="#modes">See the modes</a></p>
+            </article>
+            <article>
+              <h3>Any key can do anything</h3>
+              <p>Enter switches, Shift+Delete closes. Add your own keys and commands, and a legend shows what works on the selected row. <a href="#keys">Set up keys</a></p>
+            </article>
+            <article>
+              <h3>Themed with CSS</h3>
+              <p>4 layouts and 16 colors to mix, such as Dracula, Nord and Gruvbox. Your own are a few lines of CSS. <a href="#looks">Try them</a></p>
+            </article>
+            <article>
+              <h3>Your own lists</h3>
+              <p>A few lines of config make a power menu or a list of servers. Scripts can pipe in anything, and get the answer back.</p>
+            </article>
+            <article>
+              <h3>Light</h3>
+              <p>One program of about 6 MB, with no toolkit. It uses about 11 MB of memory while it is open. There is no background process.</p>
+            </article>
+            <article>
+              <h3>Hard to break</h3>
+              <p>With a mistake in your config or theme, rofinq still opens with what works, and shows where the mistake is.</p>
+            </article>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend><h2>Desktops</h2></legend>
+          <div class="table"><table>
+            <thead><tr><th>Desktop</th><th>Launcher and lists</th><th>Window switcher</th></tr></thead>
+            <tbody>
+              <tr><td>KDE Plasma 6</td><td>Yes</td><td>Yes</td></tr>
+              <tr><td>GNOME 50, as in Ubuntu 26.04</td><td>Yes</td><td>With an extension that rofinq installs</td></tr>
+              <tr><td>Sway 1.12</td><td>Yes</td><td>Yes. Only tested automatically so far</td></tr>
+              <tr><td>Hyprland 0.57</td><td>Yes</td><td>Yes</td></tr>
+            </tbody>
+          </table></div>
+          <p class="note">Other Wayland desktops are untested, and have no window switcher. X11 is not supported. The search field does not support input methods, such as those for Chinese or Japanese.</p>
+        </fieldset>
+      </section>
+
+      <section class="sheet" id="modes" aria-labelledby="tab-modes">
+        <p class="intro">A mode is a list of something. You choose modes on the command line, so every shortcut can show something else. Running the same command again closes rofinq.</p>
+
+        <fieldset>
+          <legend><h2>Built in</h2></legend>
+          <div class="grid two shots">
+            <article>
+              <img src="/img/combi.webp" width="1260" height="945" loading="lazy" alt="Windows and applications in one list">
+              <h3>window, drun</h3>
+              <p>Open windows, and applications. The switcher starts on the previous window, so Enter alone takes you back. Without any mode, you get these two.</p>
+              <pre><code>rofinq window drun</code></pre>
+            </article>
+            <article>
+              <img src="/img/kde.webp" width="1260" height="945" loading="lazy" alt="Pages of KDE's System Settings with descriptions">
+              <h3>kde</h3>
+              <p>Pages of KDE's System Settings and Info Center. It also finds them by keywords, such as <code>resolution</code> for Display Configuration. Needs Plasma.</p>
+              <pre><code>rofinq kde</code></pre>
+            </article>
+            <article>
+              <img src="/img/run.webp" width="1260" height="945" loading="lazy" alt="Programs and earlier commands">
+              <h3>run</h3>
+              <p>Any program, with arguments if you like. Shift+Enter runs it in a terminal. Commands that you use often move up.</p>
+              <pre><code>rofinq run</code></pre>
+            </article>
+            <article>
+              <img src="/img/theme.webp" width="1260" height="945" loading="lazy" alt="A list of color schemes">
+              <h3>theme</h3>
+              <p>Choose a layout, then colors. rofinq takes on each look while you move through the list. Enter saves it, Escape changes nothing.</p>
+              <pre><code>rofinq theme</code></pre>
+            </article>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend><h2>Your own</h2></legend>
+          <div class="grid two">
+            <article>
+              <h3>A fixed list</h3>
+              <p>Add this to <code>~/.config/rofinq/config.toml</code>, and open it with <code>rofinq power</code>.</p>
+              <pre><code>[modes.power]
+icon = "system-shutdown"
+items = [
+  { title = "Lock", exec = "loginctl lock-session" },
+  { title = "Suspend", exec = "systemctl suspend" },
+  { title = "Processes", exec = "htop", terminal = true },
+]</code></pre>
+            </article>
+            <article>
+              <h3>A list from a command</h3>
+              <p>One item per line, as plain text or JSON. This one connects to a server from your SSH config, with <code>rofinq ssh</code>.</p>
+              <pre><code>[modes.ssh]
+list = '''sed -n 's/^Host \([^*]*\)$/\1/p' .ssh/config'''
+icon = "network-server"
+
+[keys.ssh]
+"Enter" = { exec = "konsole -e ssh -- {value}", label = "Connect" }</code></pre>
+            </article>
+            <article>
+              <h3>stdin, for scripts</h3>
+              <p>Shows the lines that you pipe in, and prints the one you choose. If you close it instead, the exit status is 1.</p>
+              <pre><code>branch=$(git branch --format '%(refname:short)' |
+  rofinq --prompt "Branch?" stdin) || exit
+git switch "$branch"</code></pre>
+            </article>
+            <article>
+              <h3>All together</h3>
+              <p>Your own modes mix with the others. The first mode comes first, unless something else matches much better.</p>
+              <pre><code>rofinq window drun power ssh</code></pre>
+              <p class="more"><a href="https://github.com/jzyinq/rofinq/blob/main/docs/configuration.md#your-own-modes">All fields of items and modes</a></p>
+            </article>
+          </div>
+        </fieldset>
+      </section>
+
+      <section class="sheet" id="looks" aria-labelledby="tab-looks">
+        <p class="intro">A look is a layout plus colors, and every pair works. These are pictures that rofinq drew itself.</p>
+
+        <fieldset>
+          <legend><h2>Display properties</h2></legend>
+          <div class="display">
+            <div class="monitor">
+              <div class="screen"><img id="look" src="/img/looks/classic-breeze-dark.webp" width="1260" height="945" alt="The classic layout in breeze-dark colors"></div>
+              <div class="bezel" aria-hidden="true"><i></i></div>
+              <div class="stand" aria-hidden="true"></div>
+            </div>
+            <form class="choices">
+              <fieldset class="list">
+                <legend>Layout</legend>
+                <div class="listbox">
+                <label><input type="radio" name="layout" value="classic" checked><span>classic</span></label>
+                <label><input type="radio" name="layout" value="compact"><span>compact</span></label>
+                <label><input type="radio" name="layout" value="rounded"><span>rounded</span></label>
+                <label><input type="radio" name="layout" value="terminal"><span>terminal</span></label>
+                </div>
+              </fieldset>
+              <fieldset class="list">
+                <legend>Colors</legend>
+                <div class="listbox tall">
+                <label><input type="radio" name="colors" value="breeze-dark" checked><svg viewBox="0 0 20 12" aria-hidden="true"><rect width="20" height="12" fill="#202326"/><rect x="12" width="8" height="12" fill="#3daee9"/></svg><span>breeze-dark</span></label>
+                <label><input type="radio" name="colors" value="breeze-light"><svg viewBox="0 0 20 12" aria-hidden="true"><rect width="20" height="12" fill="#eff0f1"/><rect x="12" width="8" height="12" fill="#3daee9"/></svg><span>breeze-light</span></label>
+                <label><input type="radio" name="colors" value="catppuccin-latte"><svg viewBox="0 0 20 12" aria-hidden="true"><rect width="20" height="12" fill="#eff1f5"/><rect x="12" width="8" height="12" fill="#8839ef"/></svg><span>catppuccin-latte</span></label>
+                <label><input type="radio" name="colors" value="catppuccin-mocha"><svg viewBox="0 0 20 12" aria-hidden="true"><rect width="20" height="12" fill="#1e1e2e"/><rect x="12" width="8" height="12" fill="#cba6f7"/></svg><span>catppuccin-mocha</span></label>
+                <label><input type="radio" name="colors" value="cyberpunk"><svg viewBox="0 0 20 12" aria-hidden="true"><rect width="20" height="12" fill="#0d0221"/><rect x="12" width="8" height="12" fill="#ff2a6d"/></svg><span>cyberpunk</span></label>
+                <label><input type="radio" name="colors" value="dracula"><svg viewBox="0 0 20 12" aria-hidden="true"><rect width="20" height="12" fill="#282a36"/><rect x="12" width="8" height="12" fill="#bd93f9"/></svg><span>dracula</span></label>
+                <label><input type="radio" name="colors" value="gruvbox"><svg viewBox="0 0 20 12" aria-hidden="true"><rect width="20" height="12" fill="#282828"/><rect x="12" width="8" height="12" fill="#fabd2f"/></svg><span>gruvbox</span></label>
+                <label><input type="radio" name="colors" value="kanagawa"><svg viewBox="0 0 20 12" aria-hidden="true"><rect width="20" height="12" fill="#1f1f28"/><rect x="12" width="8" height="12" fill="#7e9cd8"/></svg><span>kanagawa</span></label>
+                <label><input type="radio" name="colors" value="monochrome"><svg viewBox="0 0 20 12" aria-hidden="true"><rect width="20" height="12" fill="#000000"/><rect x="12" width="8" height="12" fill="#ffffff"/></svg><span>monochrome</span></label>
+                <label><input type="radio" name="colors" value="nord"><svg viewBox="0 0 20 12" aria-hidden="true"><rect width="20" height="12" fill="#2e3440"/><rect x="12" width="8" height="12" fill="#88c0d0"/></svg><span>nord</span></label>
+                <label><input type="radio" name="colors" value="one-dark"><svg viewBox="0 0 20 12" aria-hidden="true"><rect width="20" height="12" fill="#282c34"/><rect x="12" width="8" height="12" fill="#61afef"/></svg><span>one-dark</span></label>
+                <label><input type="radio" name="colors" value="rose-pine"><svg viewBox="0 0 20 12" aria-hidden="true"><rect width="20" height="12" fill="#191724"/><rect x="12" width="8" height="12" fill="#ebbcba"/></svg><span>rose-pine</span></label>
+                <label><input type="radio" name="colors" value="solarized-dark"><svg viewBox="0 0 20 12" aria-hidden="true"><rect width="20" height="12" fill="#002b36"/><rect x="12" width="8" height="12" fill="#268bd2"/></svg><span>solarized-dark</span></label>
+                <label><input type="radio" name="colors" value="terminal"><svg viewBox="0 0 20 12" aria-hidden="true"><rect width="20" height="12" fill="#0b0f0b"/><rect x="12" width="8" height="12" fill="#8ae234"/></svg><span>terminal</span></label>
+                <label><input type="radio" name="colors" value="tokyo-night"><svg viewBox="0 0 20 12" aria-hidden="true"><rect width="20" height="12" fill="#1a1b26"/><rect x="12" width="8" height="12" fill="#7aa2f7"/></svg><span>tokyo-night</span></label>
+                <label><input type="radio" name="colors" value="ubuntu"><svg viewBox="0 0 20 12" aria-hidden="true"><rect width="20" height="12" fill="#2c2c2c"/><rect x="12" width="8" height="12" fill="#e95420"/></svg><span>ubuntu</span></label>
+                </div>
+              </fieldset>
+              <div class="result">
+                <p>In <code>~/.config/rofinq/config.toml</code>:</p>
+                <pre><code id="look-config">layout = "classic"
+colors = "breeze-dark"</code></pre>
+                <button class="btn" type="button" id="copy" hidden>Copy</button>
+              </div>
+            </form>
+          </div>
+          <p class="note">Or run <code>rofinq theme</code>, which shows every look on your own desktop and saves the one you choose.</p>
+        </fieldset>
+
+        <fieldset>
+          <legend><h2>Make your own</h2></legend>
+          <div class="grid two">
+            <article>
+              <h3>Colors</h3>
+              <p>Only write what is different. Save this as <code>~/.config/rofinq/colors/mine.css</code>, then choose it in <code>rofinq theme colors</code>.</p>
+              <pre><code>/* Red, on almost black. */
+:root { --accent: #ff5555; --background: #101010; }</code></pre>
+            </article>
+            <article>
+              <h3>See it without opening it</h3>
+              <p>Draws a picture with a list, unusual items and an error. It needs no desktop, so it works over SSH and for coding agents.</p>
+              <pre><code>rofinq theme preview compact+mine out.png</code></pre>
+            </article>
+            <article>
+              <h3>Anything else</h3>
+              <p>A theme in <code>~/.config/rofinq/themes</code> goes on top of both, and can change every element. Set it with <code>theme = "name"</code>.</p>
+              <pre><code>/* At the bottom of the screen */
+window { top: auto; bottom: 10%; }
+
+/* Bold titles for windows in a shared list */
+row.window title { font-weight: bold; }</code></pre>
+            </article>
+            <article>
+              <h3>A grid of big icons</h3>
+              <p>Rows, columns and their order are CSS too.</p>
+              <pre><code>window { width: 800px; }
+list { columns: 5; rows: 3; gap: 8px; }
+row { height: 110px; flex-direction: column;
+      justify-content: center; }
+icon { width: 64px; height: 64px; }
+text { flex-grow: 0; max-width: 100%; }
+subtitle, mode { display: none; }</code></pre>
+            </article>
+          </div>
+          <p class="note"><a href="https://github.com/jzyinq/rofinq/blob/main/docs/theming.md#elements">All elements, variables and properties</a></p>
+        </fieldset>
+      </section>
+
+      <section class="sheet" id="keys" aria-labelledby="tab-keys">
+        <p class="intro">Start typing to search. Every word has to match, in any order, and letters may be spread out: <code>ffx</code> finds Firefox.</p>
+
+        <fieldset>
+          <legend><h2>Defaults</h2></legend>
+          <div class="table"><table>
+            <thead><tr><th>Key</th><th>What it does</th></tr></thead>
+            <tbody>
+              <tr><td><kbd>Enter</kbd></td><td>Switch to the window, launch the application, run the command or open the settings</td></tr>
+              <tr><td><kbd>Shift</kbd> <kbd>Enter</kbd></td><td>Launch or run it in a terminal</td></tr>
+              <tr><td><kbd>Shift</kbd> <kbd>Delete</kbd></td><td>Close the window</td></tr>
+              <tr><td><kbd>↑</kbd> <kbd>↓</kbd> <kbd>PgUp</kbd> <kbd>PgDn</kbd> <kbd>Tab</kbd></td><td>Move the selection</td></tr>
+              <tr><td><kbd>Esc</kbd></td><td>Close rofinq. A click outside does the same</td></tr>
+            </tbody>
+          </table></div>
+        </fieldset>
+
+        <fieldset>
+          <legend><h2>Your own keys</h2></legend>
+          <div class="grid two">
+            <article>
+              <h3>Change what a key does</h3>
+              <p>Each mode has its own keys. Write only what you change, in <code>~/.config/rofinq/config.toml</code>. <code>"none"</code> turns a key off.</p>
+              <pre><code>[keys.window]
+"Shift+Delete" = "none"
+"Ctrl+W" = "close"</code></pre>
+            </article>
+            <article>
+              <h3>Run any command</h3>
+              <p>With the selected item filled in. The legend shows the label.</p>
+              <pre><code>[keys.window]
+"Ctrl+K" = { exec = "kill -9 {pid}", label = "Kill" }
+
+[keys.drun]
+"Ctrl+E" = { exec = "kate {path}", label = "Edit" }</code></pre>
+            </article>
+          </div>
+          <div class="table"><table>
+            <thead><tr><th>Mode</th><th>Actions</th><th>Placeholders</th></tr></thead>
+            <tbody>
+              <tr><td>window</td><td><code>focus</code> <code>close</code></td><td><code>{title}</code> <code>{app_id}</code> <code>{pid}</code> <code>{id}</code></td></tr>
+              <tr><td>drun</td><td><code>launch</code> <code>launch-in-terminal</code></td><td><code>{name}</code> <code>{path}</code> <code>{id}</code></td></tr>
+              <tr><td>run</td><td><code>run</code> <code>run-in-terminal</code></td><td><code>{command}</code></td></tr>
+              <tr><td>kde</td><td><code>open</code></td><td><code>{name}</code> <code>{id}</code></td></tr>
+              <tr><td>theme</td><td><code>apply</code></td><td><code>{kind}</code> <code>{name}</code> <code>{path}</code></td></tr>
+              <tr><td>your own, stdin</td><td><code>run</code> <code>run-in-terminal</code> <code>print</code></td><td><code>{title}</code> <code>{subtitle}</code> <code>{value}</code></td></tr>
+            </tbody>
+          </table></div>
+          <p class="note">There is no shell involved, and a value always stays a single argument, because web pages choose their window titles. <a href="https://github.com/jzyinq/rofinq/blob/main/docs/configuration.md#safety">More about safety</a></p>
+        </fieldset>
+      </section>
+
+      <section class="sheet" id="install" aria-labelledby="tab-install">
+        <p class="intro">You need Plasma 6, GNOME 50, Sway or Hyprland, on Wayland.</p>
+
+        <fieldset>
+          <legend><h2>1. Get rofinq</h2></legend>
+          <div class="grid two">
+            <article>
+              <h3>Download</h3>
+              <p>Unpack the <code>.tar.gz</code> from the <a href="https://github.com/jzyinq/rofinq/releases/latest">latest release</a>, and run this in its folder. It is built for x86_64 and needs glibc 2.39 or newer.</p>
+              <pre><code>sudo install -m755 rofinq /usr/local/bin/</code></pre>
+            </article>
+            <article>
+              <h3>Or build it</h3>
+              <p>With Rust 1.89 or newer, <code>pkg-config</code>, and the development files of fontconfig and libxkbcommon.</p>
+              <pre><code>cargo install --locked --git https://github.com/jzyinq/rofinq
+sudo install -m755 ~/.cargo/bin/rofinq /usr/local/bin/</code></pre>
+            </article>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend><h2>2. Give it a key</h2></legend>
+          <div class="grid two">
+            <article>
+              <h3>KDE Plasma</h3>
+              <p>In System Settings, go to Keyboard, then Shortcuts. Choose Add New, then Command or Script, and enter this. It can also be <a href="https://github.com/jzyinq/rofinq/blob/main/docs/configuration.md#the-meta-key">the Meta key alone</a>.</p>
+              <pre><code>rofinq window drun kde</code></pre>
+            </article>
+            <article>
+              <h3>GNOME</h3>
+              <p>For the window switcher, run this, then log out and in. Add the shortcut under Keyboard, Custom Shortcuts. The extension lets every program read window titles: <a href="https://github.com/jzyinq/rofinq/blob/main/docs/gnome.md">read more first</a>.</p>
+              <pre><code>rofinq install-gnome-extension</code></pre>
+            </article>
+            <article>
+              <h3>Sway</h3>
+              <p>In <code>~/.config/sway/config</code>:</p>
+              <pre><code>bindsym Mod4+space exec rofinq window drun</code></pre>
+            </article>
+            <article>
+              <h3>Hyprland</h3>
+              <p>In <code>~/.config/hypr/hyprland.lua</code>. Older versions have <a href="https://github.com/jzyinq/rofinq/blob/main/docs/configuration.md#sway-and-hyprland">another format</a>.</p>
+              <pre><code>hl.bind("SUPER + SPACE",
+  hl.dsp.exec_cmd("rofinq window drun"))</code></pre>
+            </article>
+          </div>
+        </fieldset>
+      </section>
+    </main>
+
+    <footer class="statusbar">
+      <span>rofinq is part of <a href="https://inq.pm">inq.pm</a></span>
+      <span>Linux · Wayland</span>
+      <span>MIT · Rust</span>
+    </footer>
+  </div>
+  <script src="/rofinq.js"></script>
+</body>
+</html>

@@ -1,0 +1,70 @@
+/* What rofinq's page adds to the shared style.css: tabs, pictures, tables, and the
+   display properties. */
+
+/* Tabs of a property sheet. The selected one covers the edge of the sheet below it. */
+.tabs { display: flex; flex: none; padding: 5px 4px 0; }
+.tabs a { position: relative; margin-top: 2px; padding: 4px 16px 5px; color: var(--text); text-decoration: none; box-shadow: inset 1px 1px var(--hi), inset -1px 0 var(--lo-2), inset 2px 2px var(--hi-2), inset -2px 0 var(--lo); }
+.tabs a:hover { color: #fff; }
+.tabs a:focus-visible { outline-offset: -5px; }
+.tabs a[aria-selected="true"] { z-index: 1; margin: 0 -2px -2px; padding: 5px 18px 8px; background: var(--face); font-weight: 600; }
+.sheet-pane { box-shadow: var(--raised); outline: 0; scroll-padding-top: 24px; }
+.sheet[hidden], [hidden] { display: none; }
+/* Without JavaScript, all sheets are below each other. */
+.sheet:not([role]) + .sheet { margin-top: 32px; }
+/* The line of the group box stops at its title. */
+.sheet legend { background: var(--face); }
+.sheet > fieldset:first-child { margin-top: 0; }
+.sheet .hero { padding-bottom: 18px; }
+.intro { max-width: 68ch; margin: 0 0 4px; color: var(--text); font-size: 16px; }
+.note { max-width: 80ch; margin: 12px 0 0; color: var(--muted); }
+.grid p.more { margin-top: 10px; }
+
+.demo { padding: 10px; }
+.demo img, .shots img { display: block; width: 100%; height: auto; }
+.shots img { margin-bottom: 12px; box-shadow: 0 0 0 1px var(--lo-2), 0 0 0 2px var(--hi-2); }
+
+/* Tables look like a list view: a sunken well with raised column headers. */
+.table { margin-top: 10px; padding: 2px; background: var(--well); box-shadow: var(--sunken); overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th { padding: 4px 10px; background: var(--face); box-shadow: var(--raised); font-weight: 600; text-align: left; white-space: nowrap; }
+td { padding: 6px 10px; color: var(--muted); vertical-align: top; }
+td:first-child { color: var(--text); white-space: nowrap; }
+td code { padding: 0; margin-right: 8px; white-space: nowrap; }
+kbd { display: inline-block; padding: 1px 7px 2px; background: var(--button); box-shadow: inset 1px 1px var(--hi), inset -1px -1px var(--lo-2), inset -2px -2px var(--lo); font: 12px/1.5 var(--mono); }
+
+/* The monitor from the display properties, with a real picture on it. */
+.display { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 24px; align-items: center; margin-top: 8px; }
+.monitor { display: grid; justify-items: center; }
+.screen { width: 100%; padding: 14px 14px 0; background: var(--face); box-shadow: inset 2px 2px var(--hi), inset -2px 0 var(--lo-2); }
+.screen img { display: block; width: 100%; height: auto; outline: 2px solid var(--lo-2); }
+.bezel { display: flex; justify-content: flex-end; align-items: center; width: 100%; height: 24px; padding: 0 18px; background: var(--face); box-shadow: inset 2px 0 var(--hi), inset -2px -2px var(--lo-2); }
+.bezel i { width: 10px; height: 4px; background: var(--accent); }
+.stand { width: 34%; height: 18px; background: var(--face); box-shadow: inset 2px 0 var(--hi-2), inset -2px -2px var(--lo-2); }
+.choices { display: grid; gap: 12px; min-width: 0; }
+.list { margin: 0; padding: 0; box-shadow: none; }
+.list legend { padding: 0 0 4px; }
+.listbox { padding: 2px; background: var(--well); box-shadow: var(--sunken); overflow-y: auto; }
+.listbox.tall { height: 226px; }
+.listbox label { position: relative; display: flex; align-items: center; gap: 8px; padding: 2px 8px; cursor: default; }
+.listbox input { position: absolute; opacity: 0; }
+.listbox svg { width: 20px; height: 12px; flex: none; outline: 1px solid var(--hi-2); }
+.listbox label:hover { color: #fff; }
+.listbox label:has(:checked) { background: var(--select); color: #fff; }
+.listbox label:has(:focus-visible) { outline: 1px dotted var(--text); outline-offset: -1px; }
+.result p { margin: 0; color: var(--muted); }
+.result pre { margin: 6px 0 8px; }
+button.btn { border: 0; font: inherit; cursor: default; }
+
+@media (max-width: 860px) {
+  .display { grid-template-columns: 1fr; gap: 16px; }
+  .listbox.tall { height: 178px; }
+}
+@media (max-width: 640px) {
+  .tabs { padding: 4px 2px 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  .tabs a { padding: 6px 10px 7px; }
+  .tabs a[aria-selected="true"] { padding: 7px 12px 10px; }
+  .intro { font-size: 15px; }
+  .screen { padding: 8px 8px 0; }
+  .listbox label { padding: 5px 8px; }
+  td { min-width: 150px; }
+}
