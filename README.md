@@ -11,9 +11,10 @@ Hyprland, themed with CSS.
   applications together.
 - **Your own lists.** A few lines of config make a power menu or a list of servers, and
   scripts can pipe in anything.
-- **Themes are a few lines of CSS**, with a preview command that needs no desktop.
-  Easy for you, and for coding agents. 19 come with rofinq, including Dracula, Catppuccin,
-  Gruvbox, Nord and Tokyo Night, and `rofinq theme` switches between them.
+- **Layouts and colors you can mix.** 4 layouts and 16 colors come with rofinq, including
+  Dracula, Catppuccin, Gruvbox, Nord and Tokyo Night. `rofinq theme` shows each at
+  once while you move through them. Your own are a few lines of CSS, with a preview command that needs no
+  desktop. Easy for you, and for coding agents.
 - **Light.** One 5 MB program that opens in about 20 ms, uses about 11 MB while it is
   open, and exits when you are done. There is no background process.
 
@@ -58,7 +59,7 @@ rofinq run           run a command, with arguments if you like
 rofinq window drun   several modes in one list, in this order. The default
 rofinq power         your own list, from the config
 ls | rofinq stdin    choose a line, and print it
-rofinq theme         choose a theme, and see it at once
+rofinq theme         choose a layout, then colors, and see each at once
 ```
 
 Start typing to search. Running the same command again closes rofinq, and a
@@ -79,7 +80,8 @@ Applications and commands that you use often move up.
 
 ```toml
 # ~/.config/rofinq/config.toml
-theme = "mine"
+layout = "compact"
+colors = "mine"
 
 [keys.window]
 "Ctrl+K" = { exec = "kill -9 {pid}", label = "Kill" }
@@ -93,25 +95,22 @@ items = [
 ```
 
 ```css
-/* ~/.config/rofinq/themes/mine.css */
-:root { --accent: #ff5555; }
-window { border-radius: 16px; }
+/* ~/.config/rofinq/colors/mine.css */
+:root { --accent: #ff5555; --background: #101010; }
 ```
 
 - [Configuration](docs/configuration.md): settings, keys, custom commands and your own modes
 - [GNOME](docs/gnome.md): the extension for the window switcher, and shortcuts
-- [Theming](docs/theming.md): how to make a theme, with a full reference
+- [Theming](docs/theming.md): all layouts and colors, and how to make your own
 - [Contributing](CONTRIBUTING.md): how the code is organized and tested
 
-| `ubuntu` | `cyberpunk` | `monochrome` |
+| `rounded` layout, `catppuccin-mocha` colors | `compact`, `gruvbox` | `classic`, `nord` |
 |---|---|---|
-| ![Orange accent and round corners](docs/images/ubuntu.png) | ![Neon colors on purple](docs/images/cyberpunk.png) | ![White text on black](docs/images/monochrome.png) |
-| **`breeze-light`** | **`terminal`** | **`grid`** |
-| ![Light theme](docs/images/breeze-light.png) | ![Green text on black](docs/images/terminal.png) | ![Big icons in a grid](docs/images/grid.png) |
+| ![Pastel colors and round corners](docs/images/rounded-catppuccin-mocha.png) | ![Small yellow rows](docs/images/compact-gruvbox.png) | ![Light blue on gray](docs/images/classic-nord.png) |
+| **`rounded`, `ubuntu`** | **`terminal`, `terminal`** | **`classic`, `breeze-light`** |
+| ![Orange accent and round corners](docs/images/rounded-ubuntu.png) | ![Green text on black](docs/images/terminal-terminal.png) | ![Breeze in light colors](docs/images/classic-breeze-light.png) |
 
-There are also `breeze-compact`, `ubuntu-compact`, and themes in the colors of Dracula,
-Catppuccin, Gruvbox, Tokyo Night, Nord, Solarized, One Dark, Kanagawa and Rosé Pine. See
-[all themes](docs/theming.md#built-in-themes).
+See [all layouts and colors](docs/theming.md#layouts).
 
 ## Desktops
 

@@ -1,4 +1,5 @@
-//! Finds themes. Each one is a stylesheet on top of `themes/breeze-dark.css`.
+//! Finds the parts of a look: `themes/base.css`, then a layout, then colors, then
+//! your own theme. Each is a stylesheet on top of the ones before.
 
 use std::path::{Path, PathBuf};
 
@@ -14,72 +15,227 @@ use crate::modes::{self, Item};
 use crate::render::{Renderer, View};
 use crate::text::Fonts;
 
-pub const DEFAULT: &str = "breeze-dark";
+const BASE: (&str, &str) = ("base.css", include_str!("../themes/base.css"));
 
-const BUILT_IN: [(&str, &str); 19] = [
-    (DEFAULT, include_str!("../themes/breeze-dark.css")),
-    ("breeze-light", include_str!("../themes/breeze-light.css")),
-    ("breeze-compact", include_str!("../themes/breeze-compact.css")),
-    ("ubuntu", include_str!("../themes/ubuntu.css")),
-    ("ubuntu-compact", include_str!("../themes/ubuntu-compact.css")),
-    ("cyberpunk", include_str!("../themes/cyberpunk.css")),
-    ("terminal", include_str!("../themes/terminal.css")),
-    ("monochrome", include_str!("../themes/monochrome.css")),
-    ("grid", include_str!("../themes/grid.css")),
-    ("dracula", include_str!("../themes/dracula.css")),
-    ("catppuccin-mocha", include_str!("../themes/catppuccin-mocha.css")),
-    ("catppuccin-latte", include_str!("../themes/catppuccin-latte.css")),
-    ("gruvbox", include_str!("../themes/gruvbox.css")),
-    ("tokyo-night", include_str!("../themes/tokyo-night.css")),
-    ("nord", include_str!("../themes/nord.css")),
-    ("solarized-dark", include_str!("../themes/solarized-dark.css")),
-    ("one-dark", include_str!("../themes/one-dark.css")),
-    ("kanagawa", include_str!("../themes/kanagawa.css")),
-    ("rose-pine", include_str!("../themes/rose-pine.css")),
+const LAYOUTS: [(&str, &str); 4] = [
+    ("classic", include_str!("../themes/layouts/classic.css")),
+    ("compact", include_str!("../themes/layouts/compact.css")),
+    ("rounded", include_str!("../themes/layouts/rounded.css")),
+    ("terminal", include_str!("../themes/layouts/terminal.css")),
 ];
 
-/// A theme to choose from.
+const COLORS: [(&str, &str); 16] = [
+    ("breeze-dark", include_str!("../themes/colors/breeze-dark.css")),
+    ("breeze-light", include_str!("../themes/colors/breeze-light.css")),
+    ("ubuntu", include_str!("../themes/colors/ubuntu.css")),
+    ("dracula", include_str!("../themes/colors/dracula.css")),
+    ("catppuccin-mocha", include_str!("../themes/colors/catppuccin-mocha.css")),
+    ("catppuccin-latte", include_str!("../themes/colors/catppuccin-latte.css")),
+    ("gruvbox", include_str!("../themes/colors/gruvbox.css")),
+    ("tokyo-night", include_str!("../themes/colors/tokyo-night.css")),
+    ("nord", include_str!("../themes/colors/nord.css")),
+    ("solarized-dark", include_str!("../themes/colors/solarized-dark.css")),
+    ("one-dark", include_str!("../themes/colors/one-dark.css")),
+    ("kanagawa", include_str!("../themes/colors/kanagawa.css")),
+    ("rose-pine", include_str!("../themes/colors/rose-pine.css")),
+    ("cyberpunk", include_str!("../themes/colors/cyberpunk.css")),
+    ("terminal", include_str!("../themes/colors/terminal.css")),
+    ("monochrome", include_str!("../themes/colors/monochrome.css")),
+];
+
+/// The three parts of a look, in the order they apply.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    Layout,
+    Colors,
+    Theme,
+}
+
+impl Kind {
+    pub const ALL: [Kind; 3] = [Kind::Layout, Kind::Colors, Kind::Theme];
+
+    /// Its name in the config.
+    pub fn setting(self) -> &'static str {
+        match self {
+            Kind::Layout => "layout",
+            Kind::Colors => "colors",
+            Kind::Theme => "theme",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Kind::Layout => "Layout",
+            Kind::Colors => "Colors",
+            Kind::Theme => "Theme",
+        }
+    }
+
+    /// Where your own are, in `~/.config/rofinq`.
+    fn folder(self) -> &'static str {
+        match self {
+            Kind::Layout => "layouts",
+            Kind::Colors => "colors",
+            Kind::Theme => "themes",
+        }
+    }
+
+    /// Only layouts and colors come with rofinq.
+    fn built_in(self) -> &'static [(&'static str, &'static str)] {
+        match self {
+            Kind::Layout => &LAYOUTS,
+            Kind::Colors => &COLORS,
+            Kind::Theme => &[],
+        }
+    }
+}
+
+/// What a config asks for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Look {
+    pub layout: String,
+    pub colors: String,
+    pub theme: Option<String>,
+}
+
+impl Default for Look {
+    fn default() -> Self {
+        Self { layout: LAYOUTS[0].0.into(), colors: COLORS[0].0.into(), theme: None }
+    }
+}
+
+impl Look {
+    pub fn get(&self, kind: Kind) -> Option<&str> {
+        match kind {
+            Kind::Layout => Some(&self.layout),
+            Kind::Colors => Some(&self.colors),
+            Kind::Theme => self.theme.as_deref(),
+        }
+    }
+
+    /// Without a name, a layout or colors are the default ones again.
+    pub fn set(&mut self, kind: Kind, name: Option<&str>) {
+        let default = Look::default();
+        match kind {
+            Kind::Layout => self.layout = name.unwrap_or(&default.layout).to_owned(),
+            Kind::Colors => self.colors = name.unwrap_or(&default.colors).to_owned(),
+            Kind::Theme => self.theme = name.map(str::to_owned),
+        }
+    }
+
+    pub fn from(config: &Config) -> Self {
+        let mut look = Look { theme: config.theme.clone(), ..Look::default() };
+        look.set(Kind::Layout, config.layout.as_deref());
+        look.set(Kind::Colors, config.colors.as_deref());
+        // Before rofinq 0.4, `theme` also named the built-in themes, which are layouts
+        // and colors now. A file of that name still wins.
+        let Some(name) = config.theme.as_deref() else { return look };
+        if path(Kind::Theme, name).is_ok_and(|p| p.exists()) {
+            return look;
+        }
+        let names = match name {
+            "breeze-compact" => "compact",
+            "ubuntu" => "rounded+ubuntu",
+            "ubuntu-compact" => "compact+ubuntu",
+            "monochrome" => "terminal+monochrome",
+            "catppuccin-mocha" | "catppuccin-latte" | "rose-pine" => &format!("rounded+{name}"),
+            name => name,
+        };
+        let mut found = false;
+        for name in names.split('+') {
+            for (kind, set) in [(Kind::Layout, &config.layout), (Kind::Colors, &config.colors)] {
+                if kind.built_in().iter().any(|(built_in, _)| *built_in == name) {
+                    found = true;
+                    if set.is_none() {
+                        look.set(kind, Some(name));
+                    }
+                }
+            }
+        }
+        if found {
+            look.theme = None;
+        }
+        look
+    }
+
+    /// Names joined with `+`, such as `compact+nord`, on top of the default look. A
+    /// name of both a layout and colors, such as `terminal`, sets what no other name
+    /// sets. A path is a theme.
+    pub fn parse(names: &str) -> Result<Self> {
+        let parts = list();
+        let mut found = Vec::new();
+        for name in names.split('+') {
+            if name.contains('/') || name.ends_with(".css") {
+                found.push(vec![Kind::Theme]);
+                continue;
+            }
+            let kinds: Vec<Kind> =
+                parts.iter().filter(|part| part.name == name).map(|part| part.kind).collect();
+            if kinds.is_empty() {
+                bail!(
+                    "there is no layout, colors or theme {name:?}. Layouts: {:?}, colors: {:?}",
+                    LAYOUTS.map(|p| p.0),
+                    COLORS.map(|p| p.0)
+                );
+            }
+            found.push(kinds);
+        }
+        let mut look = Look::default();
+        for (name, kinds) in names.split('+').zip(&found) {
+            let alone = |kind: &Kind| found.iter().all(|other| other == kinds || other != &[*kind]);
+            for kind in kinds.iter().filter(|kind| kinds.len() == 1 || alone(kind)) {
+                look.set(*kind, Some(name));
+            }
+        }
+        Ok(look)
+    }
+}
+
+/// A layout, colors or theme to choose from.
 #[derive(Debug, Clone)]
-pub struct Theme {
-    /// What `theme` in the config says.
+pub struct Part {
+    pub kind: Kind,
+    /// What the config says.
     pub name: String,
     /// The first comment of the file.
     pub description: String,
-    /// Empty for a built-in theme.
+    /// Empty for a built-in one.
     pub path: String,
 }
 
-/// The built-in themes, then those in the themes folder. A file there replaces a
-/// built-in theme of the same name, as in `load`.
-pub fn list() -> Vec<Theme> {
-    let theme = |name: &str, text: &str, path: String| Theme {
-        name: name.to_owned(),
-        description: description(text),
-        path,
-    };
-    let mut themes: Vec<Theme> =
-        BUILT_IN.iter().map(|(name, text)| theme(name, text, String::new())).collect();
-    let Ok(dir) = xdg_dir("XDG_CONFIG_HOME", ".config").map(|d| d.join("rofinq/themes")) else {
-        return themes;
-    };
-    let mut files: Vec<PathBuf> = std::fs::read_dir(dir)
-        .into_iter()
-        .flatten()
-        .filter_map(|entry| Some(entry.ok()?.path()))
-        .filter(|path| path.extension().is_some_and(|e| e == "css"))
-        .collect();
-    files.sort();
-    for path in files {
-        let Some(name) = path.file_stem().and_then(|s| s.to_str()) else { continue };
-        // A broken file still shows up, so that choosing it shows the error.
-        let text = std::fs::read_to_string(&path).unwrap_or_default();
-        let found = theme(name, &text, path.display().to_string());
-        match themes.iter_mut().find(|t| t.name == name) {
-            Some(built_in) => *built_in = found,
-            None => themes.push(found),
+/// The built-in layouts and colors, then those in your folders, then your themes.
+/// A file replaces a built-in part of the same name, as in `load`.
+pub fn list() -> Vec<Part> {
+    let mut parts = Vec::new();
+    for kind in Kind::ALL {
+        let part = |name: &str, text: &str, path: String| Part {
+            kind,
+            name: name.to_owned(),
+            description: description(text),
+            path,
+        };
+        let first = parts.len();
+        parts.extend(kind.built_in().iter().map(|(name, text)| part(name, text, String::new())));
+        let Ok(dir) = folder(kind) else { continue };
+        let mut files: Vec<PathBuf> = std::fs::read_dir(dir)
+            .into_iter()
+            .flatten()
+            .filter_map(|entry| Some(entry.ok()?.path()))
+            .filter(|path| path.extension().is_some_and(|e| e == "css"))
+            .collect();
+        files.sort();
+        for path in files {
+            let Some(name) = path.file_stem().and_then(|s| s.to_str()) else { continue };
+            // A broken file still shows up, so that choosing it shows the error.
+            let text = std::fs::read_to_string(&path).unwrap_or_default();
+            let found = part(name, &text, path.display().to_string());
+            match parts[first..].iter_mut().find(|p| p.name == name) {
+                Some(built_in) => *built_in = found,
+                None => parts.push(found),
+            }
         }
     }
-    themes
+    parts
 }
 
 /// The text of the first comment, if the file starts with one.
@@ -89,54 +245,90 @@ fn description(css: &str) -> String {
     comment.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// Loads a theme by name or, if it contains a `/` or ends in `.css`, by path. The
-/// config defines which classes exist.
-pub fn load(theme: &str, config: &Config) -> Result<Stylesheet> {
-    let base = ("breeze-dark.css", BUILT_IN[0].1);
-    let path = path(theme)?;
-    let text = match std::fs::read_to_string(&path) {
-        Ok(text) => text,
-        Err(e) => match BUILT_IN.iter().find(|(name, _)| *name == theme) {
-            Some((DEFAULT, _)) => return Stylesheet::parse(&[base], &config.classes()),
-            Some((_, text)) => text.to_string(),
+fn folder(kind: Kind) -> Result<PathBuf> {
+    Ok(xdg_dir("XDG_CONFIG_HOME", ".config")?.join("rofinq").join(kind.folder()))
+}
+
+/// A name, or a path if it contains a `/` or ends in `.css`.
+fn path(kind: Kind, name: &str) -> Result<PathBuf> {
+    if name.contains('/') || name.ends_with(".css") {
+        return Ok(expand_home(name));
+    }
+    Ok(folder(kind)?.join(format!("{name}.css")))
+}
+
+/// Where a part comes from, and its text. A file replaces a built-in one.
+fn read(kind: Kind, name: &str) -> Result<(String, String)> {
+    let path = path(kind, name)?;
+    match std::fs::read_to_string(&path) {
+        Ok(text) => Ok((path.display().to_string(), text)),
+        Err(e) => match kind.built_in().iter().find(|(built_in, _)| *built_in == name) {
+            Some((_, text)) => Ok((format!("{}/{name}.css", kind.folder()), text.to_string())),
+            None if kind == Kind::Theme => Err(e).context(path.display().to_string()),
             None => {
-                let names = BUILT_IN.map(|(name, _)| name);
-                return Err(e).with_context(|| {
-                    format!("{} (the built-in themes are {names:?})", path.display())
-                });
+                let names: Vec<&str> = kind.built_in().iter().map(|(name, _)| *name).collect();
+                Err(e).with_context(|| {
+                    format!("{} (the built-in {} are {names:?})", path.display(), kind.folder())
+                })
             }
         },
-    };
-    Stylesheet::parse(&[base, (&path.display().to_string(), &text)], &config.classes())
-}
-
-fn path(theme: &str) -> Result<PathBuf> {
-    if theme.contains('/') || theme.ends_with(".css") {
-        return Ok(expand_home(theme));
     }
-    let dir = xdg_dir("XDG_CONFIG_HOME", ".config")?.join("rofinq/themes");
-    Ok(dir.join(format!("{theme}.css")))
 }
 
-/// The configured theme, or the default one and what is wrong.
+/// The stylesheet of a look. The config defines which classes exist.
+pub fn load(look: &Look, config: &Config) -> Result<Stylesheet> {
+    let parts = Kind::ALL
+        .into_iter()
+        .filter_map(|kind| Some(read(kind, look.get(kind)?)))
+        .collect::<Result<Vec<_>>>()?;
+    let mut sources = vec![BASE];
+    sources.extend(parts.iter().map(|(name, text)| (name.as_str(), text.as_str())));
+    Stylesheet::parse(&sources, &config.classes())
+}
+
+/// The look of the config. What does not load is left out, and said what is wrong.
 pub fn load_or_default(config: &Config) -> (Stylesheet, Option<String>) {
-    match load(&config.theme, config) {
-        Ok(sheet) => (sheet, None),
-        Err(e) => {
-            let base = [("breeze-dark.css", BUILT_IN[0].1)];
-            let default = Stylesheet::parse(&base, &config.classes()).expect("there is a test");
-            (default, Some(format!("The theme does not load, so this is the default one. {e:#}")))
+    let look = Look::from(config);
+    let error = match load(&look, config) {
+        Ok(sheet) => return (sheet, None),
+        Err(e) => e,
+    };
+    // Add one part after the other, and keep those that work.
+    let mut kept = Look::default();
+    let mut left_out = Vec::new();
+    for kind in Kind::ALL {
+        let mut next = kept.clone();
+        next.set(kind, look.get(kind));
+        if next == kept {
+            continue;
+        }
+        match load(&next, config) {
+            Ok(_) => kept = next,
+            Err(e) => left_out.push(format!(
+                "{} {:?}: {e:#}",
+                kind.setting(),
+                look.get(kind).unwrap_or("")
+            )),
         }
     }
+    if left_out.is_empty() {
+        left_out.push(format!("{error:#}"));
+    }
+    let sheet = load(&kept, config)
+        .or_else(|_| Stylesheet::parse(&[BASE], &config.classes()))
+        .expect("there is a test");
+    let message = format!("rofinq leaves out what does not load. {}", left_out.join(" "));
+    (sheet, Some(message))
 }
 
 /// Draws a theme with sample items to a PNG, without needing a desktop.
-pub fn preview(theme: &str, output: &Path, mode: &str, scale: f32) -> Result<()> {
+pub fn preview(look: &str, output: &Path, mode: &str, scale: f32) -> Result<()> {
     let config = Config::load()?;
     if !config.classes().contains(&mode) {
         bail!("unknown mode {mode:?}, use one of {:?}", config.classes());
     }
-    let mut renderer = Renderer::new(load(theme, &config)?, Fonts::new(), config.icon_theme);
+    let look = Look::parse(look)?;
+    let mut renderer = Renderer::new(load(&look, &config)?, Fonts::new(), config.icon_theme);
     let items = sample(mode);
     let unusual = unusual(&items[0]);
     // Like the real legend, with a custom command for applications.
@@ -241,12 +433,13 @@ fn sample(mode: &str) -> Vec<Item> {
             .map(|program| item(["run", "Command"], program, "Run command", "utilities-terminal"))
             .into_iter()
             .collect(),
-        modes::THEME => BUILT_IN
+        // As in `rofinq theme colors`, with the one in use first.
+        modes::THEME => COLORS
             .iter()
             .enumerate()
             .map(|(i, (name, text))| {
                 let about = modes::themes::subtitle(&description(text), i == 0);
-                item([modes::THEME, "Theme"], name, &about, "preferences-desktop-theme")
+                item([modes::THEME, "Colors"], name, &about, "preferences-desktop-theme")
             })
             .collect(),
         modes::COMBI => windows.chain(apps).collect(),
@@ -272,10 +465,53 @@ mod tests {
     #[test]
     fn themes_load() {
         let config = Config::default();
-        for (name, text) in BUILT_IN {
-            load(name, &config).unwrap();
-            assert!(!description(text).is_empty(), "{name} needs a comment at the top");
+        load(&Look::default(), &config).unwrap();
+        for kind in [Kind::Layout, Kind::Colors] {
+            for (name, text) in kind.built_in() {
+                let mut look = Look::default();
+                look.set(kind, Some(name));
+                load(&look, &config).unwrap();
+                assert!(!description(text).is_empty(), "{name} needs a comment at the top");
+            }
         }
+        // Colors only set variables, so that they work with every layout.
+        for (name, text) in COLORS {
+            let rules = text.split("*/").last().unwrap_or_default();
+            let rules = rules.trim().strip_prefix(":root {").unwrap_or("x");
+            assert!(!rules.contains('{'), "{name} has more than :root");
+        }
+    }
+
+    #[test]
+    fn understands_old_themes() {
+        let old = |theme: &str, colors: Option<&str>| {
+            let mut config = Config::default();
+            config.theme = Some(theme.to_owned());
+            config.colors = colors.map(str::to_owned);
+            let look = Look::from(&config);
+            (look.layout, look.colors, look.theme)
+        };
+        let both = |layout: &str, colors: &str| (layout.to_owned(), colors.to_owned(), None);
+        assert_eq!(old("breeze-light", None), both("classic", "breeze-light"));
+        assert_eq!(old("terminal", None), both("terminal", "terminal"));
+        assert_eq!(old("ubuntu-compact", None), both("compact", "ubuntu"));
+        assert_eq!(old("terminal", Some("nord")), both("terminal", "nord"));
+        let own = ("classic".to_owned(), "breeze-dark".to_owned(), Some("x/mine.css".to_owned()));
+        assert_eq!(old("x/mine.css", None), own);
+    }
+
+    #[test]
+    fn parses_looks() {
+        let look = Look::parse("compact+nord").unwrap();
+        assert_eq!((look.layout.as_str(), look.colors.as_str()), ("compact", "nord"));
+        let look = Look::parse("terminal").unwrap();
+        assert_eq!((look.layout.as_str(), look.colors.as_str()), ("terminal", "terminal"));
+        let look = Look::parse("classic+terminal").unwrap();
+        assert_eq!((look.layout.as_str(), look.colors.as_str()), ("classic", "terminal"));
+        let look = Look::parse("terminal+nord").unwrap();
+        assert_eq!((look.layout.as_str(), look.colors.as_str()), ("terminal", "nord"));
+        assert_eq!(Look::parse("~/a.css").unwrap().theme.as_deref(), Some("~/a.css"));
+        assert!(Look::parse("nothing").is_err());
     }
 
     #[test]

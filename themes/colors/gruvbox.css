@@ -1,0 +1,17 @@
+/* Gruvbox Dark: warm retro yellow on brown-gray, with a bar on the selected row. */
+/* Colors from github.com/morhetz/gruvbox, MIT license. */
+
+:root {
+  --accent: #fabd2f;
+  --background: #282828;
+  --field: #1d2021;
+  --border: #504945;
+  --text: #ebdbb2;
+  --muted: #a89984;
+  --error: #fb4934;
+  --selection: #3c3836;
+  --selected-border: transparent;
+  --selected-bar: var(--accent);
+  --selected-title: var(--accent);
+  --key: #fe8019;
+}

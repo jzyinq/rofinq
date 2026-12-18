@@ -27,7 +27,7 @@ cargo build --release --bins --examples && tests/e2e.sh [screenshot folder]
 - **Do not open rofinq on the user's desktop to try something.** It takes the keyboard,
   and actions affect real windows. `cargo run` without arguments opens it too.
 - To see how something looks, use
-  `cargo run -- theme preview <name or file.css> out.png [mode] [scale]` and look at the
+  `cargo run -- theme preview <layout+colors or file.css> out.png [mode] [scale]` and look at the
   picture. It needs no desktop. Write it outside the repository.
 
 ## Structure
@@ -52,7 +52,7 @@ main.rs ── instance.rs   close an rofinq that is already open; stop if it sh
 - **`windows/`** picks a backend by `XDG_CURRENT_DESKTOP`, or by `SWAYSOCK` and
   `HYPRLAND_INSTANCE_SIGNATURE`: `kwin.rs` speaks a private KWin protocol, `gnome.rs` calls
   our GNOME Shell extension through `busctl`, `sway.rs` and `hyprland.rs` use their sockets.
-- `themes/*.css` and `gnome-extension/*` are compiled into the binary.
+- `themes/**/*.css` and `gnome-extension/*` are compiled into the binary.
 
 ## Design choices
 
@@ -81,8 +81,10 @@ Keep these unless the user asks for something else.
 - **Scores are comparable between modes**, because `rofinq window drun` ranks both in one
   list. Use `Matcher`, and keep bonuses small. `ORDER_BONUS` in `session.rs` favors
   earlier modes.
-- **Themes are layers on top of `themes/breeze-dark.css`.** A change there affects every
-  theme, including those of users.
+- **A look is layers:** `themes/base.css`, then a layout from `themes/layouts/`, then
+  colors from `themes/colors/`, then the user's own theme. A change in `base.css` affects
+  every look, including those of users. Colors only set variables in `:root`, and
+  layouts take every color from variables, so that each works with all of the others.
 
 ## Easy to get wrong
 
@@ -111,7 +113,7 @@ Keep these unless the user asks for something else.
   `docs/theming.md` and `USAGE` in `main.rs`.
 - **A CSS property:** add it to `set` in `css.rs`, and to `docs/theming.md`.
 - **A CSS element:** add it to `ELEMENTS` in `css.rs`, build it in `render.rs`, style it in
-  `themes/breeze-dark.css`, and add it to the tree in `docs/theming.md`.
+  `themes/base.css`, and add it to the tree in `docs/theming.md`.
 - **A setting:** add it to `Config` in `config.rs`, and to `docs/configuration.md`.
 - **A change to how things look:** after a release build, run `docs/images.sh` to update
   the pictures. It needs `ffmpeg`.

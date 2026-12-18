@@ -56,7 +56,9 @@ These go at the top of the file, above any `[keys…]` section.
 
 | Setting | Default | |
 |---|---|---|
-| `theme` | `"breeze-dark"` | Also built in: `"breeze-light"`, `"breeze-compact"`, `"ubuntu"`, `"ubuntu-compact"`, `"cyberpunk"`, `"terminal"`, `"monochrome"`, `"grid"`, `"dracula"`, `"catppuccin-mocha"`, `"catppuccin-latte"`, `"gruvbox"`, `"tokyo-night"`, `"nord"`, `"solarized-dark"`, `"one-dark"`, `"kanagawa"` and `"rose-pine"`. Or [your own](theming.md): the name of a file in `~/.config/rofinq/themes/` without `.css`, or a path. `rofinq themes` sets it for you |
+| `layout` | `"classic"` | Also built in: `"compact"`, `"rounded"` and `"terminal"`. Or [your own](theming.md#your-own): the name of a file in `~/.config/rofinq/layouts/` without `.css`, or a path |
+| `colors` | `"breeze-dark"` | See [all of them](theming.md#colors). Or your own in `~/.config/rofinq/colors/`, or a path |
+| `theme` | none | [Your own CSS](theming.md#your-own) on top of the layout and colors: a file in `~/.config/rofinq/themes/` without `.css`, or a path. `rofinq theme` sets the other two for you |
 | `icon_theme` | your desktop's | The folder name of an icon theme |
 | `terminal` | the first one found | The command that runs something in a terminal, such as `["konsole", "--hold", "-e"]` |
 | `extra_path` | `["~/.local/bin"]` | Folders to search for programs, in addition to `$PATH` |
@@ -93,7 +95,8 @@ A key that you set no longer does what it normally does in the search field, suc
 pasting with Ctrl+V.
 
 Your own modes and `stdin` have the actions `run`, `run-in-terminal` and `print`.
-`theme` has `apply`, on Enter. It is the only action after which rofinq stays open.
+`theme` has `apply`, on Enter. It goes on from the layouts to the colors, and saves after
+the last list. It is the only action that runs while rofinq is open.
 
 ## Custom commands
 
@@ -119,7 +122,7 @@ without one.
 | `window` | `{title}` `{app_id}` `{pid}` `{id}` (KWin's id for the window) |
 | `drun` | `{name}` `{path}` (of the desktop file) `{id}` (its name without `.desktop`) |
 | `run` | `{command}` |
-| `theme` | `{name}` `{path}` (of your theme's file, empty for a built-in one) |
+| `theme` | `{kind}` (`layout` or `colors`) `{name}` `{path}` (of your own file, empty for a built-in one) |
 | your own, `stdin` | `{title}` `{subtitle}` `{value}` |
 
 Write `{{title}}` for a literal `{title}`.

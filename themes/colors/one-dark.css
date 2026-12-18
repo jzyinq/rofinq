@@ -1,0 +1,16 @@
+/* One Dark: Atom's blue accent on cool gray. */
+/* Colors from Atom's One Dark syntax and UI themes, MIT license. */
+
+:root {
+  --accent: #61afef;
+  --background: #282c34;
+  --field: #21252b;
+  --border: #3e4451;
+  --text: #abb2bf;
+  --muted: #7f848e;
+  --error: #e06c75;
+  --selection: #3a3f4b;
+  --selected-border: transparent;
+  --selected-title: #d7dae0;
+  --key: #c678dd;
+}

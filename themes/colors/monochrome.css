@@ -1,0 +1,15 @@
+/* Black and white, like a plain text terminal. Made for the terminal layout. */
+
+:root {
+  --accent: #ffffff;
+  --background: #000000;
+  --field: #000000;
+  --border: #ffffff;
+  --text: #ffffff;
+  --muted: #9a9a9a;
+  --error: #ffffff;
+  --selection: #ffffff;
+  --selected-title: #000000;
+  --selected-muted: #000000;
+  --shadow: transparent;
+}

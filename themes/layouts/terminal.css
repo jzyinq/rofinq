@@ -1,0 +1,17 @@
+/* One line per item, no icons and a monospace font, like a terminal. */
+
+window { width: 760px; padding: 12px; border-radius: 0; font-family: monospace; }
+
+input { height: 28px; background: none; border: none; border-radius: 0; }
+input::before { content: "$"; color: var(--accent); }
+
+list { rows: 16; }
+row { height: 24px; border: none; border-radius: 0; }
+row::before { content: ">"; opacity: 0; }
+row:selected::before { opacity: 1; }
+
+icon { display: none; }
+text { flex-direction: row; align-items: center; gap: 16px; }
+title { flex-shrink: 0; max-width: 60%; }
+row:selected title { font-weight: bold; }
+subtitle { flex-grow: 1; text-align: right; }

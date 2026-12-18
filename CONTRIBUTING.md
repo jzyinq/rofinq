@@ -65,7 +65,7 @@ Every start is a new process:
 | `desktop.rs`, `launch.rs` | Reads desktop files, starts programs |
 | `matcher.rs`, `history.rs` | Search ranking, and how often things are used |
 | `config.rs`, `template.rs` | `config.toml`, and placeholders in commands |
-| `css.rs`, `theme.rs` | The CSS subset, finding themes, `theme preview` |
+| `css.rs`, `theme.rs` | The CSS subset, finding layouts, colors and themes, `theme preview` |
 | `render.rs`, `text.rs`, `icons.rs` | Layout and drawing, fonts, icon themes |
 | `settings.rs` | The font and icons of the desktop |
 
@@ -73,7 +73,7 @@ Every start is a new process:
 
 - **Opening has to stay fast.** Check with `ROFINQ_TIMING=1`. Never read all installed
   fonts or icons.
-- **Mistakes never lock the user out.** A broken config or theme falls back to the
+- **Mistakes never lock the user out.** A broken config, layout, colors or theme falls back to the
   default and shows the error.
 - **Window titles are untrusted.** They must never reach a shell or be split into
   several arguments.

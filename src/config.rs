@@ -9,16 +9,22 @@ use serde::Deserialize;
 
 use crate::modes::custom::Settings;
 use crate::modes::{self, Mode};
-use crate::{template, theme};
+use crate::template;
 
 /// Names with another meaning on the command line or in themes.
-const RESERVED: [&str; 3] = [modes::COMBI, "windows", "install-gnome-extension"];
+// `layout` and `colors` follow `theme` on the command line.
+const RESERVED: [&str; 5] =
+    [modes::COMBI, "windows", "install-gnome-extension", "layout", "colors"];
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
-    /// A built-in theme, the name of a file in `~/.config/rofinq/themes`, or a path.
-    pub theme: String,
+    /// A built-in layout, the name of a file in `~/.config/rofinq/layouts`, or a path.
+    pub layout: Option<String>,
+    /// The same for colors, in `~/.config/rofinq/colors`.
+    pub colors: Option<String>,
+    /// Your own CSS on top of both, in `~/.config/rofinq/themes`, or a path.
+    pub theme: Option<String>,
     /// Plasma's icon theme if not set.
     pub icon_theme: Option<String>,
     /// Command that runs its arguments in a terminal, such as `["konsole", "-e"]`.
@@ -34,7 +40,9 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
-            theme: theme::DEFAULT.into(),
+            layout: None,
+            colors: None,
+            theme: None,
             icon_theme: None,
             terminal: None,
             extra_path: vec!["~/.local/bin".into()],
@@ -185,15 +193,16 @@ fn path() -> Result<PathBuf> {
     Ok(xdg_dir("XDG_CONFIG_HOME", ".config")?.join("rofinq/config.toml"))
 }
 
-/// Sets `theme` in config.toml, and leaves the rest of the file as it is.
-pub fn save_theme(theme: &str) -> Result<()> {
+/// Sets or, without a value, removes a setting such as `layout` in config.toml, and
+/// leaves the rest of the file as it is.
+pub fn save(key: &str, value: Option<&str>) -> Result<()> {
     let path = path()?;
     let text = match std::fs::read_to_string(&path) {
         Ok(text) => text,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
         Err(e) => return Err(e).with_context(|| path.display().to_string()),
     };
-    let text = with_theme(&text, theme).with_context(|| path.display().to_string())?;
+    let text = with_setting(&text, key, value).with_context(|| path.display().to_string())?;
     // If the config is a link, such as into a dotfiles repository, change what it points to.
     let target = std::fs::canonicalize(&path).unwrap_or_else(|_| path.clone());
     let write = || {
@@ -208,21 +217,23 @@ pub fn save_theme(theme: &str) -> Result<()> {
     write().with_context(|| format!("saving {}", target.display()))
 }
 
-/// The config with another theme. Only the `theme` line changes, or one is added at
-/// the top.
-fn with_theme(text: &str, theme: &str) -> Result<String> {
+/// The config with another value for a setting. Only its line changes, is added at
+/// the top or, without a value, is removed.
+fn with_setting(text: &str, key: &str, value: Option<&str>) -> Result<String> {
     let mut before: toml::Table =
         text.parse().context("this is not valid TOML, so rofinq does not change it")?;
-    let line = format!("theme = {}\n", toml::Value::String(theme.to_owned()));
+    let line = match value {
+        Some(value) => format!("{key} = {}\n", toml::Value::String(value.to_owned())),
+        None => String::new(),
+    };
     let mut changed = String::new();
     let (mut found, mut settings) = (false, true);
     for current in text.split_inclusive('\n') {
         let trimmed = current.trim_start();
         // Settings come before the first [section].
         settings &= !trimmed.starts_with('[');
-        let is_theme =
-            trimmed.strip_prefix("theme").is_some_and(|r| r.trim_start().starts_with('='));
-        if settings && is_theme && !found {
+        let is_key = trimmed.strip_prefix(key).is_some_and(|r| r.trim_start().starts_with('='));
+        if settings && is_key && !found {
             changed.push_str(&line);
             found = true;
         } else {
@@ -234,10 +245,14 @@ fn with_theme(text: &str, theme: &str) -> Result<String> {
     }
     // Anything unusual, such as a quoted key, would end up different.
     let mut after: toml::Table = changed.parse().unwrap_or_default();
-    let set = after.remove("theme").is_some_and(|value| value.as_str() == Some(theme));
-    before.remove("theme");
+    let now = after.remove(key);
+    let set = now.as_ref().and_then(|v| v.as_str()) == value;
+    before.remove(key);
     if !set || after != before {
-        bail!("rofinq could not change it. Set `theme = {:?}` yourself", theme);
+        match value {
+            Some(value) => bail!("rofinq could not change it. Set `{key} = {value:?}` yourself"),
+            None => bail!("rofinq could not change it. Remove `{key}` yourself"),
+        }
     }
     Ok(changed)
 }
@@ -319,14 +334,18 @@ mod tests {
     }
 
     #[test]
-    fn changes_the_theme() {
-        assert_eq!(with_theme("", "grid").unwrap(), "theme = \"grid\"\n");
+    fn changes_a_setting() {
+        let theme = |text: &str, value| with_setting(text, "theme", Some(value));
+        assert_eq!(theme("", "grid").unwrap(), "theme = \"grid\"\n");
         let text = "# Mine\n  theme = 'old'\nicon_theme = \"x\"\n\n[modes.a]\ntheme = 1\n";
         let expected = "# Mine\ntheme = \"new\"\nicon_theme = \"x\"\n\n[modes.a]\ntheme = 1\n";
-        assert_eq!(with_theme(text, "new").unwrap(), expected);
-        let added = with_theme("[keys.window]\nEnter = \"close\"", "~/a \"b\".css").unwrap();
+        assert_eq!(theme(text, "new").unwrap(), expected);
+        let added = theme("[keys.window]\nEnter = \"close\"", "~/a \"b\".css").unwrap();
         assert_eq!(added, "theme = '~/a \"b\".css'\n[keys.window]\nEnter = \"close\"");
-        assert!(with_theme("theme = ", "grid").is_err());
-        assert!(with_theme("\"theme\" = \"old\"", "grid").is_err());
+        assert!(theme("theme = ", "grid").is_err());
+        assert!(theme("\"theme\" = \"old\"", "grid").is_err());
+        let removed = with_setting("layout = \"grid\"\ntheme = \"x\"\n", "theme", None).unwrap();
+        assert_eq!(removed, "layout = \"grid\"\n");
+        assert_eq!(with_setting("a = 1\n", "theme", None).unwrap(), "a = 1\n");
     }
 }

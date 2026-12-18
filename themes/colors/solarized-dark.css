@@ -1,0 +1,15 @@
+/* Solarized Dark: calm blue on deep teal. */
+/* Colors from ethanschoonover.com/solarized, MIT license. */
+
+:root {
+  --accent: #268bd2;
+  --background: #002b36;
+  --field: #073642;
+  --border: #586e75;
+  --text: #93a1a1;
+  --muted: #839496;
+  --error: #dc322f;
+  --selection: #073642;
+  --selected-title: #eee8d5;
+  --key: #b58900;
+}

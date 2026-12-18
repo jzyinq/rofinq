@@ -1,0 +1,16 @@
+/* Catppuccin Mocha: soft pastels on dark blue-gray. Made for the rounded layout. */
+/* Colors from catppuccin.com, MIT license. */
+
+:root {
+  --accent: #cba6f7;
+  --background: #1e1e2e;
+  --field: #181825;
+  --border: #45475a;
+  --text: #cdd6f4;
+  --muted: #a6adc8;
+  --error: #f38ba8;
+  --selection: #313244;
+  --selected-border: transparent;
+  --selected-title: var(--accent);
+  --key: #b4befe;
+}

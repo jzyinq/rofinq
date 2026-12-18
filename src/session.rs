@@ -31,6 +31,11 @@ pub struct Session {
     theme_error: Option<String>,
     /// Both of them.
     error: Option<String>,
+    /// A mode is done while rofinq is still open, such as the theme picker after
+    /// saving.
+    pub finished: bool,
+    /// The look on screen, as the config or a selected theme item asks for it.
+    shown: theme::Look,
     query: String,
     /// Byte offset in `query`.
     caret: usize,
@@ -83,6 +88,7 @@ impl Session {
         if sources.is_empty() {
             bail!(errors.iter().chain(&theme_error).cloned().collect::<Vec<_>>().join("\n"));
         }
+        let shown = theme::Look::from(&config);
         let mut session = Self {
             sources,
             config,
@@ -90,6 +96,8 @@ impl Session {
             errors,
             theme_error,
             error: None,
+            shown,
+            finished: false,
             query: String::new(),
             caret: 0,
             items: Vec::new(),
@@ -298,21 +306,44 @@ impl Session {
         })
     }
 
-    /// Does what a key is bound to while the overlay is open, and returns the theme
-    /// that the config names now. On failure, the old one stays, with the error.
+    /// Does what a key is bound to while the overlay is open, such as going on to the
+    /// next list, and returns the look of what is selected then. On failure, nothing
+    /// changes but the error.
     pub fn apply(&mut self, key: &str) -> Option<Stylesheet> {
-        let applied = self.run(key).and_then(|()| {
-            let config = Config::load()?;
-            theme::load(&config.theme, &config)
-        });
-        self.theme_error = applied.as_ref().err().map(describe);
-        self.join_errors();
-        // The rows say which theme is in use. The selection stays where it was.
-        let (selected, first) = (self.selected, self.first);
+        let mode = self.items.get(self.selected).map(|item| item.mode.clone());
+        if let Err(e) = self.run(key) {
+            self.theme_error = Some(describe(&e));
+            self.join_errors();
+            return None;
+        }
+        let source = self.sources.iter().find(|s| Some(s.mode.name()) == mode.as_deref());
+        if source.is_some_and(|s| s.mode.finished()) {
+            self.finished = true;
+            return None;
+        }
+        // A new list, so start from its top.
+        self.query.clear();
+        self.caret = 0;
         self.search();
-        self.selected = selected.min(self.items.len().saturating_sub(1));
-        self.first = first;
-        applied.ok()
+        self.selected = 0;
+        self.first = 0;
+        self.preview()
+    }
+
+    /// The stylesheet of the selected item's look, if it differs from the one on
+    /// screen. Nothing is saved. What does not load keeps the old look, with the error.
+    pub fn preview(&mut self) -> Option<Stylesheet> {
+        let item = self.items.get(self.selected)?;
+        let source = self.sources.iter().find(|s| s.mode.name() == item.mode)?;
+        let look = source.mode.look(&item.id)?;
+        if look == self.shown {
+            return None;
+        }
+        let loaded = theme::load(&look, &self.config);
+        self.shown = look;
+        self.theme_error = loaded.as_ref().err().map(describe);
+        self.join_errors();
+        loaded.ok()
     }
 
     /// Whether a key does something with the selected item. Without one, whether

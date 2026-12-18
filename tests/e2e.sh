@@ -68,7 +68,7 @@ failed=0
 check() { if [ "$2" = "$3" ]; then echo "ok    $1"; else echo "FAIL  $1: expected '$2', got '$3'"; failed=1; fi; }
 current() { "$bin/rofinq" windows | head -1 | cut -f3 | sed 's/ — .*//'; }
 open() { "$bin/rofinq" "$@" 2>> "$tmp/log" & sleep .5; }
-running() { pgrep -cxf "$bin/rofinq (.* )?(window|drun|run|power|stdin|theme)"; }
+running() { pgrep -cxf "$bin/rofinq (.* )?(window|drun|run|power|stdin|theme)( .*)?"; }
 second() { "$bin/rofinq" windows | sed -n 2p | cut -f3; }
 keys() { "$bin/examples/fakekey" "$@"; sleep .6; }
 shot() { [ -z "$SHOTS" ] || { sleep .3; spectacle -b -n -f -o "$SHOTS/$1.png"; sleep .3; }; }
@@ -194,20 +194,31 @@ check "another mode replaces stdin" "exit 1 1" "$(cat "$tmp/picked") $(running)"
 keys 1
 rm "$tmp/config/rofinq/config.toml"
 
-themes=$tmp/config/rofinq/themes; mkdir -p "$themes"
+themes=$tmp/config/rofinq/themes; mkdir -p "$themes" "$tmp/config/rofinq/colors"
 config=$tmp/config/rofinq/config.toml
+# The one in use comes first, and the selected one shows at once. rofinq theme has
+# two lists: Enter on a layout goes on to the colors, and Enter there saves both.
 open theme; shot themes; keys 108 28 # Down, Enter
-check "Enter applies a theme and stays open" '1 theme = "breeze-light"' "$(running) $(cat "$config")"
-shot theme-applied; keys 108 28 # Down, Enter
-check "and another one" 'theme = "breeze-compact"' "$(cat "$config")"
+check "Enter on a layout goes on to the colors" "1 none" "$(running) $(cat "$config" 2>/dev/null || echo none)"
+keys 108; shot theme-preview; keys 28 # Down, Enter
+check "Enter on colors saves both and closes" '0 colors = "breeze-light"|layout = "compact"' "$(running) $(paste -sd'|' "$config")"
+open theme; keys 108 108 28 108 1 # Down ×2, Enter, Down, Escape
+check "Escape saves nothing" '0 colors = "breeze-light"|layout = "compact"' "$(running) $(paste -sd'|' "$config")"
+open theme colors; keys 108 28 # Down, Enter
+check "theme colors has only colors" 'colors = "breeze-dark"|layout = "compact"' "$(paste -sd'|' "$config")"
+open theme colors; open theme layout
+check "and theme layout replaces it" 1 "$(running)"
 keys 1
 printf '# Mine\n[keys.window]\nF3 = "close"\n' > "$config"
-printf 'row { colour: red; }\n' > "$themes/bad.css"
-open theme; keys 48 30 32 28 # bad, Enter
-check "a broken theme is not applied" "1 0" "$(running) $(grep -c theme "$config")"
-keys 14 14 14 50 24 49 24 28 1 # Backspace ×3, mono, Enter, Escape
-check "the rest of the config stays" 'theme = "monochrome"|# Mine|[keys.window]|F3 = "close"' "$(paste -sd'|' "$config")"
-rm "$themes/bad.css"
+printf ':root { --accent: red; }\nrow { colour: red; }\n' > "$tmp/config/rofinq/colors/bad.css"
+open theme colors; keys 48 30 32 28 # bad, Enter
+check "broken colors are not saved, and rofinq stays open" "1 0" "$(running) $(grep -c colors "$config")"
+keys 14 14 14 49 24 19 32 28 # Backspace ×3, nord, Enter
+check "the rest of the config stays" 'colors = "nord"|# Mine|[keys.window]|F3 = "close"' "$(paste -sd'|' "$config")"
+rm "$tmp/config/rofinq/colors/bad.css"
+echo 'theme = "catppuccin-mocha"' > "$config"
+open theme; keys 28 28 # Enter, Enter
+check "Enter twice keeps the look of an old theme" 'colors = "catppuccin-mocha"|layout = "rounded"' "$(paste -sd'|' "$config")"
 echo 'theme = "mine"' > "$tmp/config/rofinq/config.toml"
 printf ':root { --accent: #ff0000; }\nlist { columns: 3; rows: 4; }\nrow { border-left: 4px solid orange; }\n' > "$themes/mine.css"
 open drun; keys 15 108; shot theme; keys 1

@@ -30,8 +30,8 @@ use session::Session;
 
 const USAGE: &str = "\
 usage: rofinq [--prompt <text>] [mode]...
-       rofinq theme
-       rofinq theme preview <name or file.css> [output.png] [mode] [scale]
+       rofinq theme [layout | colors]
+       rofinq theme preview <layout+colors or file.css> [output.png] [mode] [scale]
        rofinq windows
        rofinq install-gnome-extension
 
@@ -60,14 +60,14 @@ fn main() -> Result<()> {
     let started = *STARTED.get_or_init(Instant::now);
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
-        ["theme", "preview", theme, ref rest @ ..] if rest.len() <= 3 => {
+        ["theme", "preview", look, ref rest @ ..] if rest.len() <= 3 => {
             let mode = rest.get(1).copied().unwrap_or("drun");
             let scale = rest.get(2).map_or(Ok(1.0), |s| s.parse()).context("scale")?;
             if !(0.5..=4.0).contains(&scale) {
                 bail!("the scale can be from 0.5 to 4");
             }
             let output = rest.first().copied().unwrap_or("preview.png");
-            theme::preview(theme, output.as_ref(), mode, scale)
+            theme::preview(look, output.as_ref(), mode, scale)
         }
         ["windows"] => {
             for w in windows::list()? {
@@ -158,7 +158,7 @@ fn show(mut request: Request, config: Result<Config>, step: Instant) -> Result<b
         request.input = String::from_utf8_lossy(&input).into_owned();
         step = timing("stdin read", step);
     }
-    let shows = format!("{:?} {:?}", request.modes, request.prompt);
+    let shows = format!("{:?} {:?} {:?}", request.modes, request.theme_kind, request.prompt);
     let claimed = instance::claim(&shows)?;
     let step = timing("waited for an open rofinq to close", step);
     let Some((instance, listener)) = claimed else { return Ok(false) };
@@ -190,7 +190,11 @@ fn show(mut request: Request, config: Result<Config>, step: Instant) -> Result<b
     // From here on, starting rofinq again opens a new overlay.
     drop(instance);
     let step = Instant::now();
-    let chosen = key.map_or(Ok(false), |key| session.run(&key).map(|()| true));
+    let chosen = match key {
+        _ if session.finished => Ok(true),
+        Some(key) => session.run(&key).map(|()| true),
+        None => Ok(false),
+    };
     timing("action started", step);
     chosen
 }

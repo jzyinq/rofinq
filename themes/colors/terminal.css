@@ -1,0 +1,13 @@
+/* Green text on black, like an old terminal. Made for the terminal layout. */
+
+:root {
+  --accent: #8ae234;
+  --background: #0b0f0bf2;
+  --field: #0b0f0b;
+  --border: var(--accent);
+  --text: #d3e8d3;
+  --muted: #6b8f6b;
+  --selection: var(--accent);
+  --selected-title: #0b0f0b;
+  --selected-muted: #0b0f0b;
+}

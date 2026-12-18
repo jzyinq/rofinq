@@ -1,0 +1,18 @@
+/* Neon magenta and cyan on deep purple, with a glow. */
+
+:root {
+  --accent: #ff2a6d;
+  --background: #0d0221f2;
+  --field: #1a0b3d;
+  --border: #05d9e8;
+  --text: #e8f9ff;
+  --muted: #7fd8e6;
+  --error: #fcee0a;
+  --selection: color-mix(in srgb, var(--accent) 25%, transparent);
+  --selected-border: transparent;
+  --selected-bar: var(--accent);
+  --selected-title: #fcee0a;
+  --key: var(--accent);
+  --shadow: color-mix(in srgb, #05d9e8 45%, transparent);
+  --font: monospace;
+}

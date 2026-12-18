@@ -197,6 +197,7 @@ pub fn run(
             if let channel::Event::Msg(text) = event {
                 state.session.insert(&text);
                 state.redraw = true;
+                state.restyle();
             }
         })
         .map_err(|e| anyhow::anyhow!("{e}"))?;
@@ -340,6 +341,15 @@ impl Overlay {
         let outcome = self.session.press(&self.key_name(event.keysym), text);
         crate::timing("key handled", step);
         self.handle(outcome);
+        self.restyle();
+    }
+
+    /// Shows the look of a selected theme item at once.
+    fn restyle(&mut self) {
+        if let Some(sheet) = self.session.preview() {
+            self.renderer.set_sheet(sheet);
+            self.redraw = true;
+        }
     }
 
     fn handle(&mut self, outcome: Outcome) {
@@ -353,6 +363,9 @@ impl Overlay {
                     self.renderer.set_sheet(sheet);
                 }
                 self.redraw = true;
+                if self.session.finished {
+                    self.done = Some(None);
+                }
             }
             Outcome::Paste => self.paste(),
         }
@@ -437,8 +450,9 @@ impl PointerHandler for Overlay {
                         if self.session.has_key("Enter") {
                             let outcome = self.session.press("Enter", None);
                             self.handle(outcome);
-                            return;
                         }
+                        self.restyle();
+                        return;
                     } else if !hit(&frame.window) {
                         self.done = Some(None);
                     }
@@ -454,6 +468,7 @@ impl PointerHandler for Overlay {
                     if lines != 0.0 {
                         self.session.scroll(lines as isize);
                         self.redraw = true;
+                        self.restyle();
                     }
                 }
                 _ => {}

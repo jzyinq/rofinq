@@ -1,0 +1,17 @@
+/* Ubuntu's dark Yaru colors and orange accent, in Ubuntu Sans if you have it. Made for the rounded layout. */
+
+:root {
+  --accent: #e95420;
+  --background: #2c2c2c;
+  --field: #3a3a3a;
+  --border: #ffffff1f;
+  --text: #ffffff;
+  --muted: #b8b8b8;
+  --error: #f66151;
+  --selection: var(--accent);
+  --selected-border: transparent;
+  --selected-title: #ffffff;
+  --selected-muted: #ffffffd0;
+  --shadow: rgba(0, 0, 0, 0.5);
+  --font: "Ubuntu Sans", Ubuntu, system-ui;
+}

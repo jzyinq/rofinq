@@ -8,6 +8,7 @@ use anyhow::{Context, Result, bail};
 
 use crate::config::Config;
 use crate::history::History;
+use crate::theme::{Kind, Look};
 
 pub const NAMES: [&str; 5] = ["window", "drun", "run", STDIN, THEME];
 /// Shows what is piped into rofinq.
@@ -27,13 +28,15 @@ pub struct Request {
     pub prompt: Option<String>,
     /// The items for `stdin`.
     pub input: String,
+    /// `theme layout` and `theme colors` list only those, `theme` both.
+    pub theme_kind: Option<Kind>,
 }
 
 impl Request {
     /// Without any mode, this shows windows and applications.
     pub fn parse(arguments: &[&str], config: &Config) -> Result<Self> {
         let mut request = Self::default();
-        let mut arguments = arguments.iter();
+        let mut arguments = arguments.iter().peekable();
         while let Some(argument) = arguments.next() {
             if *argument == "--prompt" {
                 let prompt = arguments.next().context("--prompt needs a text")?;
@@ -46,6 +49,16 @@ impl Request {
                 bail!("unknown mode {argument:?}, use one or more of {:?}", config.modes());
             } else {
                 request.modes.push(argument.to_string());
+                if *argument == THEME {
+                    request.theme_kind = match arguments.peek() {
+                        Some(&&"layout") => Some(Kind::Layout),
+                        Some(&&"colors") => Some(Kind::Colors),
+                        _ => None,
+                    };
+                    if request.theme_kind.is_some() {
+                        arguments.next();
+                    }
+                }
             }
         }
         if request.modes.is_empty() {
@@ -80,7 +93,13 @@ pub fn create(name: &str, request: &Request, config: &Config) -> Result<Box<dyn 
         "drun" => Box::new(drun::DrunMode::new()?),
         "run" => Box::new(run::RunMode::new(config)?),
         STDIN => Box::new(custom::CustomMode::stdin(&request.input)),
-        THEME => Box::new(themes::ThemesMode::new(config)),
+        THEME => {
+            let kinds = match request.theme_kind {
+                Some(kind) => vec![kind],
+                None => vec![Kind::Layout, Kind::Colors],
+            };
+            Box::new(themes::ThemesMode::new(config, &kinds))
+        }
         _ => {
             let settings = config.modes.get(name).context("there is no such mode")?;
             Box::new(custom::CustomMode::new(name, settings, config)?)
@@ -116,5 +135,31 @@ pub trait Mode: Send {
     fn stays_open(&self, _action: &str) -> bool {
         false
     }
+    /// Whether an action that stayed open has finished the job, so rofinq can close.
+    fn finished(&self) -> bool {
+        false
+    }
+    /// How rofinq looks while an item is selected, before anything is saved.
+    fn look(&self, _id: &str) -> Option<Look> {
+        None
+    }
     fn run(&mut self, action: &str, id: &str, config: &Config) -> Result<()>;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_theme_kinds() {
+        let config = Config::default();
+        let parse = |args: &[&str]| Request::parse(args, &config).map(|r| (r.modes, r.theme_kind));
+        assert_eq!(parse(&["theme", "colors"]).unwrap(), (vec![THEME.into()], Some(Kind::Colors)));
+        assert_eq!(parse(&["theme", "layout"]).unwrap().1, Some(Kind::Layout));
+        let both = parse(&["theme", "colors", "drun"]).unwrap();
+        assert_eq!(both, (vec![THEME.into(), "drun".into()], Some(Kind::Colors)));
+        assert_eq!(parse(&["theme"]).unwrap(), (vec![THEME.into()], None));
+        assert_eq!(parse(&["theme", "drun"]).unwrap().0, vec![THEME.to_owned(), "drun".into()]);
+        assert!(parse(&["colors"]).is_err());
+    }
 }
