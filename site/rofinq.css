@@ -7,7 +7,14 @@
 .tabs a:hover { color: #fff; }
 .tabs a:focus-visible { outline-offset: -5px; }
 .tabs a[aria-selected="true"] { z-index: 1; margin: 0 -2px -2px; padding: 5px 18px 8px; background: var(--face); font-weight: 600; }
-.sheet-pane { box-shadow: var(--raised); outline: 0; scroll-padding-top: 24px; }
+/* What scrolls is painted over its own inset shadow, so the edges belong to a frame that
+   stays in place: a raised sheet with a sunken area, and the text scrolls inside that. */
+.sheet-frame { position: relative; display: flex; flex: 1; flex-direction: column; min-height: 0; padding: 12px; box-shadow: var(--raised); }
+.sheet-frame::after { content: ''; position: absolute; inset: 10px; box-shadow: var(--sunken); pointer-events: none; }
+.sheet-pane { box-shadow: none; outline: 0; scroll-padding-top: 24px; }
+/* The same for small boxes that scroll, with a border and an outer shadow. */
+pre, .table, .listbox { border: 1px solid; border-color: var(--lo) var(--hi-2) var(--hi-2) var(--lo); box-shadow: -1px -1px var(--lo-2), 1px 1px var(--hi); }
+pre code { background: none; }
 .sheet[hidden], [hidden] { display: none; }
 /* Without JavaScript, all sheets are below each other. */
 .sheet:not([role]) + .sheet { margin-top: 32px; }
@@ -24,7 +31,7 @@
 .shots img { margin-bottom: 12px; box-shadow: 0 0 0 1px var(--lo-2), 0 0 0 2px var(--hi-2); }
 
 /* Tables look like a list view: a sunken well with raised column headers. */
-.table { margin-top: 10px; padding: 2px; background: var(--well); box-shadow: var(--sunken); overflow-x: auto; }
+.table { margin-top: 10px; background: var(--well); overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; }
 th { padding: 4px 10px; background: var(--face); box-shadow: var(--raised); font-weight: 600; text-align: left; white-space: nowrap; }
 td { padding: 6px 10px; color: var(--muted); vertical-align: top; }
@@ -43,7 +50,7 @@ kbd { display: inline-block; padding: 1px 7px 2px; background: var(--button); bo
 .choices { display: grid; gap: 12px; min-width: 0; }
 .list { margin: 0; padding: 0; box-shadow: none; }
 .list legend { padding: 0 0 4px; }
-.listbox { padding: 2px; background: var(--well); box-shadow: var(--sunken); overflow-y: auto; }
+.listbox { background: var(--well); overflow-y: auto; }
 .listbox.tall { height: 226px; }
 .listbox label { position: relative; display: flex; align-items: center; gap: 8px; padding: 2px 8px; cursor: default; }
 .listbox input { position: absolute; opacity: 0; }
@@ -60,6 +67,8 @@ button.btn { border: 0; font: inherit; cursor: default; }
   .listbox.tall { height: 178px; }
 }
 @media (max-width: 640px) {
+  .sheet-frame { padding: 7px; }
+  .sheet-frame::after { inset: 5px; }
   .tabs { padding: 4px 2px 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
   .tabs a { padding: 6px 10px 7px; }
   .tabs a[aria-selected="true"] { padding: 7px 12px 10px; }
