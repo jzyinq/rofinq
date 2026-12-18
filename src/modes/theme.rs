@@ -8,7 +8,7 @@ use crate::config::{self, Config};
 use crate::matcher::Matcher;
 use crate::theme::{self, Kind, Look, Part};
 
-pub struct ThemesMode {
+pub struct ThemeMode {
     /// One list for each kind, with the one in use first.
     steps: Vec<(Kind, Vec<Part>)>,
     step: usize,
@@ -18,10 +18,10 @@ pub struct ThemesMode {
     saved: bool,
 }
 
-impl ThemesMode {
+impl ThemeMode {
     pub fn new(config: &Config, kinds: &[Kind]) -> Self {
         let chosen = Look::from(config);
-        let all = theme::list();
+        let all = theme::list(kinds);
         let steps = kinds
             .iter()
             .map(|&kind| {
@@ -34,7 +34,9 @@ impl ThemesMode {
                         kind,
                         name: name.to_owned(),
                         description: String::new(),
-                        path: String::new(),
+                        path: theme::path(kind, name)
+                            .map(|path| path.display().to_string())
+                            .unwrap_or_default(),
                     },
                 };
                 parts.insert(0, in_use);
@@ -66,7 +68,7 @@ pub fn subtitle(description: &str, in_use: bool) -> String {
     }
 }
 
-impl Mode for ThemesMode {
+impl Mode for ThemeMode {
     fn name(&self) -> &str {
         THEME
     }
@@ -140,20 +142,23 @@ impl Mode for ThemesMode {
             bail!("unknown action {action:?}");
         }
         let name = self.part(id).context("that one is gone")?.name.clone();
-        let mut chosen = self.chosen.clone();
-        chosen.set(self.kind(), Some(&name));
-        // What does not load is not chosen.
-        theme::load(&chosen, config)?;
-        self.chosen = chosen;
+        // What does not load is not chosen. A broken other part is no reason, because
+        // this is where it gets replaced.
+        theme::check(self.kind(), &name, config)?;
+        self.chosen.set(self.kind(), Some(&name));
         if !self.last() {
             self.step += 1;
             return Ok(());
         }
-        for (kind, _) in &self.steps {
-            config::save(kind.setting(), self.chosen.get(*kind))?;
+        // A `theme` from before layouts and colors is both of them now, also when only
+        // one of them was chosen.
+        let old = config.theme.is_some() && Look::from(config).theme.is_none();
+        for kind in [Kind::Layout, Kind::Colors] {
+            if old || self.steps.iter().any(|(chosen, _)| *chosen == kind) {
+                config::save(kind.setting(), self.chosen.get(kind))?;
+            }
         }
-        // A `theme` from before layouts and colors is one of them now.
-        if config.theme.is_some() && Look::from(config).theme.is_none() {
+        if old {
             config::save("theme", None)?;
         }
         self.saved = true;
@@ -169,8 +174,8 @@ mod tests {
     fn keeps_what_is_in_use() {
         let mut config = Config::default();
         config.theme = Some("catppuccin-mocha".to_owned());
-        let mut mode = ThemesMode::new(&config, &[Kind::Layout, Kind::Colors]);
-        let first = |mode: &ThemesMode| mode.search("")[0].1.id.clone();
+        let mut mode = ThemeMode::new(&config, &[Kind::Layout, Kind::Colors]);
+        let first = |mode: &ThemeMode| mode.search("")[0].1.id.clone();
         assert_eq!(first(&mode), "rounded");
         mode.run("apply", "compact", &config).unwrap();
         assert_eq!(first(&mode), "catppuccin-mocha");

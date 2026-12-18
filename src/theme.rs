@@ -105,6 +105,11 @@ impl Default for Look {
 }
 
 impl Look {
+    /// What it has of each kind, in the order they apply.
+    fn parts(&self) -> Vec<(Kind, &str)> {
+        Kind::ALL.into_iter().filter_map(|kind| Some((kind, self.get(kind)?))).collect()
+    }
+
     pub fn get(&self, kind: Kind) -> Option<&str> {
         match kind {
             Kind::Layout => Some(&self.layout),
@@ -162,7 +167,7 @@ impl Look {
     /// name of both a layout and colors, such as `terminal`, sets what no other name
     /// sets. A path is a theme.
     pub fn parse(names: &str) -> Result<Self> {
-        let parts = list();
+        let parts = list(&Kind::ALL);
         let mut found = Vec::new();
         for name in names.split('+') {
             if name.contains('/') || name.ends_with(".css") {
@@ -181,10 +186,15 @@ impl Look {
             found.push(kinds);
         }
         let mut look = Look::default();
+        let mut set = Vec::new();
         for (name, kinds) in names.split('+').zip(&found) {
             let alone = |kind: &Kind| found.iter().all(|other| other == kinds || other != &[*kind]);
-            for kind in kinds.iter().filter(|kind| kinds.len() == 1 || alone(kind)) {
-                look.set(*kind, Some(name));
+            for &kind in kinds.iter().filter(|kind| kinds.len() == 1 || alone(kind)) {
+                if set.contains(&kind) {
+                    bail!("{names:?} sets the {} twice", kind.setting());
+                }
+                set.push(kind);
+                look.set(kind, Some(name));
             }
         }
         Ok(look)
@@ -203,11 +213,11 @@ pub struct Part {
     pub path: String,
 }
 
-/// The built-in layouts and colors, then those in your folders, then your themes.
-/// A file replaces a built-in part of the same name, as in `load`.
-pub fn list() -> Vec<Part> {
+/// The built-in parts of these kinds, then those in your folders. A file replaces a
+/// built-in part of the same name, as in `load`.
+pub fn list(kinds: &[Kind]) -> Vec<Part> {
     let mut parts = Vec::new();
-    for kind in Kind::ALL {
+    for &kind in kinds {
         let part = |name: &str, text: &str, path: String| Part {
             kind,
             name: name.to_owned(),
@@ -250,20 +260,25 @@ fn folder(kind: Kind) -> Result<PathBuf> {
 }
 
 /// A name, or a path if it contains a `/` or ends in `.css`.
-fn path(kind: Kind, name: &str) -> Result<PathBuf> {
+pub fn path(kind: Kind, name: &str) -> Result<PathBuf> {
     if name.contains('/') || name.ends_with(".css") {
         return Ok(expand_home(name));
     }
     Ok(folder(kind)?.join(format!("{name}.css")))
 }
 
-/// Where a part comes from, and its text. A file replaces a built-in one.
+/// Where a part comes from, and its text. A file replaces a built-in one, also when
+/// it cannot be read.
 fn read(kind: Kind, name: &str) -> Result<(String, String)> {
     let path = path(kind, name)?;
+    let built_in = kind.built_in().iter().find(|(built_in, _)| *built_in == name);
     match std::fs::read_to_string(&path) {
         Ok(text) => Ok((path.display().to_string(), text)),
-        Err(e) => match kind.built_in().iter().find(|(built_in, _)| *built_in == name) {
-            Some((_, text)) => Ok((format!("{}/{name}.css", kind.folder()), text.to_string())),
+        Err(e) => match built_in {
+            Some((_, text)) if e.kind() == std::io::ErrorKind::NotFound => {
+                Ok((format!("{}/{name}.css", kind.folder()), text.to_string()))
+            }
+            Some(_) => Err(e).context(path.display().to_string()),
             None if kind == Kind::Theme => Err(e).context(path.display().to_string()),
             None => {
                 let names: Vec<&str> = kind.built_in().iter().map(|(name, _)| *name).collect();
@@ -277,44 +292,42 @@ fn read(kind: Kind, name: &str) -> Result<(String, String)> {
 
 /// The stylesheet of a look. The config defines which classes exist.
 pub fn load(look: &Look, config: &Config) -> Result<Stylesheet> {
-    let parts = Kind::ALL
-        .into_iter()
-        .filter_map(|kind| Some(read(kind, look.get(kind)?)))
-        .collect::<Result<Vec<_>>>()?;
+    stylesheet(&look.parts(), config)
+}
+
+/// Whether one part loads on its own, whatever the others are.
+pub fn check(kind: Kind, name: &str, config: &Config) -> Result<()> {
+    stylesheet(&[(kind, name)], config).map(drop)
+}
+
+fn stylesheet(parts: &[(Kind, &str)], config: &Config) -> Result<Stylesheet> {
+    let texts = parts.iter().map(|&(kind, name)| read(kind, name)).collect::<Result<Vec<_>>>()?;
     let mut sources = vec![BASE];
-    sources.extend(parts.iter().map(|(name, text)| (name.as_str(), text.as_str())));
+    sources.extend(texts.iter().map(|(name, text)| (name.as_str(), text.as_str())));
     Stylesheet::parse(&sources, &config.classes())
 }
 
-/// The look of the config. What does not load is left out, and said what is wrong.
-pub fn load_or_default(config: &Config) -> (Stylesheet, Option<String>) {
-    let look = Look::from(config);
-    let error = match load(&look, config) {
+/// A look, with what does not load left out, and what is wrong with it.
+pub fn load_or_default(look: &Look, config: &Config) -> (Stylesheet, Option<String>) {
+    let error = match load(look, config) {
         Ok(sheet) => return (sheet, None),
         Err(e) => e,
     };
-    // Add one part after the other, and keep those that work.
-    let mut kept = Look::default();
+    // Add one part after the other, and keep those that work. Without a layout or
+    // colors, `base.css` looks like the default ones.
+    let mut kept = Vec::new();
     let mut left_out = Vec::new();
-    for kind in Kind::ALL {
-        let mut next = kept.clone();
-        next.set(kind, look.get(kind));
-        if next == kept {
-            continue;
-        }
-        match load(&next, config) {
-            Ok(_) => kept = next,
-            Err(e) => left_out.push(format!(
-                "{} {:?}: {e:#}",
-                kind.setting(),
-                look.get(kind).unwrap_or("")
-            )),
+    for (kind, name) in look.parts() {
+        kept.push((kind, name));
+        if let Err(e) = stylesheet(&kept, config) {
+            kept.pop();
+            left_out.push(format!("{} {name:?}: {e:#}", kind.setting()));
         }
     }
     if left_out.is_empty() {
         left_out.push(format!("{error:#}"));
     }
-    let sheet = load(&kept, config)
+    let sheet = stylesheet(&kept, config)
         .or_else(|_| Stylesheet::parse(&[BASE], &config.classes()))
         .expect("there is a test");
     let message = format!("rofinq leaves out what does not load. {}", left_out.join(" "));
@@ -438,8 +451,13 @@ fn sample(mode: &str) -> Vec<Item> {
             .iter()
             .enumerate()
             .map(|(i, (name, text))| {
-                let about = modes::themes::subtitle(&description(text), i == 0);
-                item([modes::THEME, "Colors"], name, &about, "preferences-desktop-theme")
+                let about = modes::theme::subtitle(&description(text), i == 0);
+                item(
+                    [modes::THEME, Kind::Colors.label()],
+                    name,
+                    &about,
+                    "preferences-desktop-theme",
+                )
             })
             .collect(),
         modes::COMBI => windows.chain(apps).collect(),
@@ -512,6 +530,8 @@ mod tests {
         assert_eq!((look.layout.as_str(), look.colors.as_str()), ("terminal", "nord"));
         assert_eq!(Look::parse("~/a.css").unwrap().theme.as_deref(), Some("~/a.css"));
         assert!(Look::parse("nothing").is_err());
+        assert!(Look::parse("nord+dracula").is_err());
+        assert!(Look::parse("compact+rounded").is_err());
     }
 
     #[test]

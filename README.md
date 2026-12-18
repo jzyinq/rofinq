@@ -13,8 +13,8 @@ Hyprland, themed with CSS.
   scripts can pipe in anything.
 - **Layouts and colors you can mix.** 4 layouts and 16 colors come with rofinq, including
   Dracula, Catppuccin, Gruvbox, Nord and Tokyo Night. `rofinq theme` shows each at
-  once while you move through them. Your own are a few lines of CSS, with a preview command that needs no
-  desktop. Easy for you, and for coding agents.
+  once while you move through them. Your own are a few lines of CSS, with a preview
+  command that needs no desktop. Easy for you, and for coding agents.
 - **Light.** One 5 MB program that opens in about 20 ms, uses about 11 MB while it is
   open, and exits when you are done. There is no background process.
 
@@ -70,7 +70,7 @@ different one replaces it.
 | Enter | Switch to the window, launch the application or run the command |
 | Shift+Enter | Launch or run it in a terminal |
 | Shift+Delete | Close the window |
-| Up, Down, Page Up, Page Down, Tab | Move the selection. In a grid, Left and Right too |
+| Up, Down, Page Up, Page Down, Tab | Move the selection. In a [grid](docs/theming.md#examples), Left and Right too |
 | Escape, or a click outside | Close rofinq |
 
 The window switcher starts on the previous window, so Enter alone takes you back.

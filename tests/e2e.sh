@@ -219,7 +219,10 @@ rm "$tmp/config/rofinq/colors/bad.css"
 echo 'theme = "catppuccin-mocha"' > "$config"
 open theme; keys 28 28 # Enter, Enter
 check "Enter twice keeps the look of an old theme" 'colors = "catppuccin-mocha"|layout = "rounded"' "$(paste -sd'|' "$config")"
-echo 'theme = "mine"' > "$tmp/config/rofinq/config.toml"
+echo 'theme = "terminal"' > "$config"
+open theme colors; keys 28 # Enter
+check "theme colors keeps the layout of an old theme" 'colors = "terminal"|layout = "terminal"' "$(paste -sd'|' "$config")"
+echo 'theme = "mine"' > "$config"
 printf ':root { --accent: #ff0000; }\nlist { columns: 3; rows: 4; }\nrow { border-left: 4px solid orange; }\n' > "$themes/mine.css"
 open drun; keys 15 108; shot theme; keys 1
 printf 'row {\n  colour: red;\n}\n' > "$themes/mine.css"

@@ -168,7 +168,7 @@ fn show(mut request: Request, config: Result<Config>, step: Instant) -> Result<b
     // Reading items, fonts and the theme goes on while the compositor answers.
     let items = std::thread::spawn(move || {
         let usable = config.as_ref().ok().cloned().unwrap_or_default();
-        let (sheet, theme_error) = theme::load_or_default(&usable);
+        let (sheet, theme_error) = theme::load_or_default(&theme::Look::from(&usable), &usable);
         let themed = timing("theme loaded", step);
         let session = Session::open(&request, &config, theme_error);
         timing("items ready", themed);

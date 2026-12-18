@@ -79,6 +79,9 @@ Every mode has its own section. These are the defaults:
 [keys.run]
 "Enter" = "run"
 "Shift+Enter" = "run-in-terminal"
+
+[keys.theme]
+"Enter" = "apply"
 ```
 
 You only need to write what you change. `"none"` turns a key off.

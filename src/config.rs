@@ -209,16 +209,19 @@ pub fn save(key: &str, value: Option<&str>) -> Result<()> {
         if let Some(dir) = target.parent() {
             std::fs::create_dir_all(dir)?;
         }
-        // Renamed in place, so that it is never half written.
+        // Renamed in place, so that it is never half written, and as private as before.
         let new = target.with_extension("toml.new");
         std::fs::write(&new, text)?;
+        if let Ok(old) = std::fs::metadata(&target) {
+            std::fs::set_permissions(&new, old.permissions())?;
+        }
         std::fs::rename(&new, &target)
     };
     write().with_context(|| format!("saving {}", target.display()))
 }
 
 /// The config with another value for a setting. Only its line changes, is added at
-/// the top or, without a value, is removed.
+/// the top, below a comment about the file, or, without a value, is removed.
 fn with_setting(text: &str, key: &str, value: Option<&str>) -> Result<String> {
     let mut before: toml::Table =
         text.parse().context("this is not valid TOML, so rofinq does not change it")?;
@@ -241,10 +244,12 @@ fn with_setting(text: &str, key: &str, value: Option<&str>) -> Result<String> {
         }
     }
     if !found {
-        changed.insert_str(0, &line);
+        changed.insert_str(top(&changed), &line);
     }
     // Anything unusual, such as a quoted key, would end up different.
-    let mut after: toml::Table = changed.parse().unwrap_or_default();
+    let Ok(mut after) = changed.parse::<toml::Table>() else {
+        bail!("rofinq could not change `{key}`. Change it yourself");
+    };
     let now = after.remove(key);
     let set = now.as_ref().and_then(|v| v.as_str()) == value;
     before.remove(key);
@@ -255,6 +260,20 @@ fn with_setting(text: &str, key: &str, value: Option<&str>) -> Result<String> {
         }
     }
     Ok(changed)
+}
+
+/// Where a new setting goes: after the comments at the top, if a blank line ends
+/// them, because they are about the file.
+fn top(text: &str) -> usize {
+    let mut at = 0;
+    for line in text.split_inclusive('\n') {
+        match line.trim() {
+            "" => return at + line.len(),
+            comment if comment.starts_with('#') => at += line.len(),
+            _ => return 0,
+        }
+    }
+    0
 }
 
 /// Replaces a leading `~/`.
@@ -336,16 +355,19 @@ mod tests {
     #[test]
     fn changes_a_setting() {
         let theme = |text: &str, value| with_setting(text, "theme", Some(value));
-        assert_eq!(theme("", "grid").unwrap(), "theme = \"grid\"\n");
+        assert_eq!(theme("", "compact").unwrap(), "theme = \"compact\"\n");
         let text = "# Mine\n  theme = 'old'\nicon_theme = \"x\"\n\n[modes.a]\ntheme = 1\n";
         let expected = "# Mine\ntheme = \"new\"\nicon_theme = \"x\"\n\n[modes.a]\ntheme = 1\n";
         assert_eq!(theme(text, "new").unwrap(), expected);
         let added = theme("[keys.window]\nEnter = \"close\"", "~/a \"b\".css").unwrap();
         assert_eq!(added, "theme = '~/a \"b\".css'\n[keys.window]\nEnter = \"close\"");
-        assert!(theme("theme = ", "grid").is_err());
-        assert!(theme("\"theme\" = \"old\"", "grid").is_err());
-        let removed = with_setting("layout = \"grid\"\ntheme = \"x\"\n", "theme", None).unwrap();
-        assert_eq!(removed, "layout = \"grid\"\n");
+        assert!(theme("theme = ", "compact").is_err());
+        assert!(theme("\"theme\" = \"old\"", "compact").is_err());
+        let removed = with_setting("layout = \"compact\"\ntheme = \"x\"\n", "theme", None).unwrap();
+        assert_eq!(removed, "layout = \"compact\"\n");
         assert_eq!(with_setting("a = 1\n", "theme", None).unwrap(), "a = 1\n");
+        let below = theme("# About it\n\n# a\na = 1\n", "new").unwrap();
+        assert_eq!(below, "# About it\n\ntheme = \"new\"\n# a\na = 1\n");
+        assert!(with_setting("theme = \"\"\"\nx\n\"\"\"\n", "theme", None).is_err());
     }
 }

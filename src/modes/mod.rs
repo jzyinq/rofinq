@@ -1,7 +1,7 @@
 pub mod custom;
 pub mod drun;
 pub mod run;
-pub mod themes;
+pub mod theme;
 pub mod window;
 
 use anyhow::{Context, Result, bail};
@@ -98,7 +98,7 @@ pub fn create(name: &str, request: &Request, config: &Config) -> Result<Box<dyn 
                 Some(kind) => vec![kind],
                 None => vec![Kind::Layout, Kind::Colors],
             };
-            Box::new(themes::ThemesMode::new(config, &kinds))
+            Box::new(theme::ThemeMode::new(config, &kinds))
         }
         _ => {
             let settings = config.modes.get(name).context("there is no such mode")?;

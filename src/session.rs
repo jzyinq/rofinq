@@ -326,12 +326,11 @@ impl Session {
         self.caret = 0;
         self.search();
         self.selected = 0;
-        self.first = 0;
         self.preview()
     }
 
     /// The stylesheet of the selected item's look, if it differs from the one on
-    /// screen. Nothing is saved. What does not load keeps the old look, with the error.
+    /// screen. Nothing is saved. What does not load is left out, with the error.
     pub fn preview(&mut self) -> Option<Stylesheet> {
         let item = self.items.get(self.selected)?;
         let source = self.sources.iter().find(|s| s.mode.name() == item.mode)?;
@@ -339,11 +338,11 @@ impl Session {
         if look == self.shown {
             return None;
         }
-        let loaded = theme::load(&look, &self.config);
+        let (sheet, error) = theme::load_or_default(&look, &self.config);
         self.shown = look;
-        self.theme_error = loaded.as_ref().err().map(describe);
+        self.theme_error = error;
         self.join_errors();
-        loaded.ok()
+        Some(sheet)
     }
 
     /// Whether a key does something with the selected item. Without one, whether

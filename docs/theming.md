@@ -3,7 +3,7 @@
 A look has three parts, and you can mix them freely:
 
 - **A layout:** sizes and shapes, such as one or two lines per item.
-- **Colors:** only colors, so that they work with every layout.
+- **Colors:** only colors, and sometimes a font, so that they work with every layout.
 - **Your own theme**, if you like: any CSS on top of both.
 
 `rofinq theme` lists the layouts, with the one in use at the top. rofinq takes on the
@@ -36,7 +36,7 @@ are made for one layout, but all work with every layout.
 
 | | | |
 |---|---|---|
-| `breeze-dark`, the default<br>![Breeze in dark colors](images/colors/breeze-dark.png) | [`breeze-light`](../themes/colors/breeze-light.css)<br>![Breeze in light colors](images/colors/breeze-light.png) | [`ubuntu`](../themes/colors/ubuntu.css), for `rounded`<br>![Orange accent](images/colors/ubuntu.png) |
+| [`breeze-dark`](../themes/colors/breeze-dark.css), the default<br>![Breeze in dark colors](images/colors/breeze-dark.png) | [`breeze-light`](../themes/colors/breeze-light.css)<br>![Breeze in light colors](images/colors/breeze-light.png) | [`ubuntu`](../themes/colors/ubuntu.css), for `rounded`<br>![Orange accent](images/colors/ubuntu.png) |
 | [`dracula`](../themes/colors/dracula.css)<br>![Purple and pink on dark gray](images/colors/dracula.png) | [`catppuccin-mocha`](../themes/colors/catppuccin-mocha.css), for `rounded`<br>![Pastel colors on dark blue-gray](images/colors/catppuccin-mocha.png) | [`catppuccin-latte`](../themes/colors/catppuccin-latte.css), for `rounded`<br>![Pastel colors on light gray](images/colors/catppuccin-latte.png) |
 | [`gruvbox`](../themes/colors/gruvbox.css)<br>![Yellow on warm brown-gray](images/colors/gruvbox.png) | [`tokyo-night`](../themes/colors/tokyo-night.css)<br>![Blue on dark navy](images/colors/tokyo-night.png) | [`nord`](../themes/colors/nord.css)<br>![Light blue on gray](images/colors/nord.png) |
 | [`solarized-dark`](../themes/colors/solarized-dark.css)<br>![Blue on dark teal](images/colors/solarized-dark.png) | [`one-dark`](../themes/colors/one-dark.css)<br>![Blue on gray](images/colors/one-dark.png) | [`kanagawa`](../themes/colors/kanagawa.css)<br>![Yellow on dark ink blue](images/colors/kanagawa.png) |
@@ -102,7 +102,7 @@ window
 │       ├── text
 │       │   ├── title
 │       │   └── subtitle not every item has one
-│       └── mode         "Window", "App", "Command" or "Theme", only with several modes
+│       └── mode         "Window", "App", "Command", "Layout" or "Colors", only with several modes
 └── legend               the keys for the selected row
     └── hint             one for each key
         ├── key
@@ -142,7 +142,7 @@ Set them in `:root`, and use your own the same way. Each has a default in
 | `--selected-title`, `--selected-muted` | Text in the selected row, `--text` and `--muted` |
 | `--key` | Keys in the legend, `--text` |
 | `--shadow` | Around the window |
-| `--font` | `system-ui`. Layouts can choose another font |
+| `--font` | `system-ui`. Colors can choose another font, as `ubuntu` and `cyberpunk` do. The `terminal` layout always uses `monospace` |
 
 ## Properties
 
