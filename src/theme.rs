@@ -442,6 +442,20 @@ fn sample(mode: &str) -> Vec<Item> {
         ("Colors", "Choose color scheme", "preferences-desktop-color"),
         ("Screen Edges", "Configure active screen corners and edges", "preferences-desktop"),
         ("Fonts", "Configure user interface fonts", "preferences-desktop-font"),
+        ("Display Configuration", "Manage and configure monitors and displays", "video-display"),
+        ("Printers", "Configure your printers", "printer"),
+        ("Memory", "Memory Information", "memory"),
+    ];
+    let programs = [
+        "htop",
+        "ls",
+        "cargo build --release",
+        "ssh server",
+        "vim",
+        "git",
+        "make",
+        "nmtui",
+        "man bash",
     ];
     let gnome_pages = [
         (
@@ -462,8 +476,14 @@ fn sample(mode: &str) -> Vec<Item> {
         ),
         ("Power", "View battery status and change power saving settings", "battery"),
         ("Printers", "Add printers, view printer jobs and decide how you want to print", "printer"),
+        ("Displays", "Choose how to use connected monitors and projectors", "video-display"),
+        (
+            "Notifications",
+            "Control which notifications are displayed and what they show",
+            "preferences-desktop-notification",
+        ),
+        ("Ubuntu Dock", "A dock for the GNOME Shell", "preferences-desktop"),
     ];
-    let programs = ["htop", "ls", "cargo build --release", "ssh server", "vim", "git", "make"];
     let windows =
         windows.map(|(title, app, icon)| item(["window", "Window"], title, app, icon)).into_iter();
     let apps =
