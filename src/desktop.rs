@@ -24,14 +24,25 @@ pub struct App {
     pub command: Vec<String>,
     pub working_dir: Option<PathBuf>,
     pub terminal: bool,
+    /// Not for menus, such as a page of the system settings.
+    pub no_display: bool,
 }
 
 /// Every application that belongs in a menu on this desktop.
 pub fn installed_apps() -> Result<Vec<App>> {
+    Ok(read_apps(|_| true)?.into_iter().filter(|app| !app.no_display).collect())
+}
+
+/// The pages of KDE's system settings. Their desktop files are hidden from menus.
+pub fn settings_pages() -> Vec<App> {
+    read_apps(|id| id.starts_with("kcm_")).unwrap_or_default()
+}
+
+fn read_apps(wanted: impl Fn(&str) -> bool) -> Result<Vec<App>> {
     let locales = locales();
     let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
     let mut apps = Vec::new();
-    for (id, path) in desktop_files()? {
+    for (id, path) in desktop_files()?.into_iter().filter(|(id, _)| wanted(id)) {
         let Ok(text) = std::fs::read(&path) else { continue };
         apps.extend(parse(&id, &path, &String::from_utf8_lossy(&text), &locales, &desktop));
     }
@@ -111,7 +122,7 @@ fn find_files(dir: &Path, prefix: &str, depth: usize, files: &mut BTreeMap<Strin
 }
 
 /// Suffixes of translated keys, best first: `pl_PL.UTF-8` -> `pl_PL`, `pl`.
-fn locales() -> Vec<String> {
+pub fn locales() -> Vec<String> {
     let locale = ["LC_ALL", "LC_MESSAGES", "LANG"]
         .iter()
         .find_map(|name| std::env::var(name).ok().filter(|v| !v.is_empty()))
@@ -153,7 +164,6 @@ fn parse(id: &str, path: &Path, text: &str, locales: &[String], desktop: &str) -
 
     if get("Type") != "Application"
         || is_true("Hidden")
-        || is_true("NoDisplay")
         || lists_desktop("OnlyShowIn") == Some(false)
         || lists_desktop("NotShowIn") == Some(true)
         || fields.get("TryExec").is_some_and(|v| !v.is_empty() && !is_executable(&unescape(v)))
@@ -196,6 +206,7 @@ fn parse(id: &str, path: &Path, text: &str, locales: &[String], desktop: &str) -
         command,
         working_dir: Some(get("Path")).filter(|p| !p.is_empty()).map(PathBuf::from),
         terminal: is_true("Terminal"),
+        no_display: is_true("NoDisplay"),
     })
 }
 
@@ -298,14 +309,9 @@ mod tests {
         let app = parse("[Desktop Action new]\nName=Wrong\nExec=wrong\n").unwrap();
         assert_eq!((app.name.as_str(), &app.command[..]), ("Pliki", &["files".to_owned()][..]));
         assert!(app.search_text.contains("Files"));
-        assert!(parse("OnlyShowIn=GNOME;KDE;\n").is_some());
-        for hidden in [
-            "NoDisplay=true",
-            "Hidden=true",
-            "OnlyShowIn=GNOME;",
-            "NotShowIn=KDE;",
-            "TryExec=/nope",
-        ] {
+        assert!(parse("OnlyShowIn=GNOME;KDE;\n").is_some_and(|app| !app.no_display));
+        assert!(parse("NoDisplay=true\n").is_some_and(|app| app.no_display));
+        for hidden in ["Hidden=true", "OnlyShowIn=GNOME;", "NotShowIn=KDE;", "TryExec=/nope"] {
             assert!(parse(hidden).is_none(), "{hidden}");
         }
     }

@@ -56,6 +56,7 @@ Then give it a key. On **GNOME**, see [its own page](docs/gnome.md). On **Plasma
 rofinq window        switch windows
 rofinq drun          launch applications
 rofinq run           run a command, with arguments if you like
+rofinq kde           open a page of KDE's System Settings or Info Center
 rofinq window drun   several modes in one list, in this order. The default
 rofinq power         your own list, from the config
 ls | rofinq stdin    choose a line, and print it
@@ -67,14 +68,14 @@ different one replaces it.
 
 | Key | |
 |---|---|
-| Enter | Switch to the window, launch the application or run the command |
+| Enter | Switch to the window, launch the application, run the command or open the settings |
 | Shift+Enter | Launch or run it in a terminal |
 | Shift+Delete | Close the window |
 | Up, Down, Page Up, Page Down, Tab | Move the selection. In a [grid](docs/theming.md#examples), Left and Right too |
 | Escape, or a click outside | Close rofinq |
 
 The window switcher starts on the previous window, so Enter alone takes you back.
-Applications and commands that you use often move up.
+Applications, commands and settings that you use often move up.
 
 ## Make it yours
 
@@ -121,6 +122,8 @@ See [all layouts and colors](docs/theming.md#layouts).
 | Sway 1.12, only tested automatically so far. [Tell us](https://github.com/jzyinq/rofinq/issues) how it works for you | Yes | Yes |
 | Hyprland 0.57, also tested with 0.54 | Yes | Yes |
 | Others on Wayland | Untested. They may work | No |
+
+`kde` needs KDE Plasma 6, because it lists the settings of Plasma.
 
 ## Limits
 

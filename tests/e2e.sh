@@ -68,7 +68,7 @@ failed=0
 check() { if [ "$2" = "$3" ]; then echo "ok    $1"; else echo "FAIL  $1: expected '$2', got '$3'"; failed=1; fi; }
 current() { "$bin/rofinq" windows | head -1 | cut -f3 | sed 's/ — .*//'; }
 open() { "$bin/rofinq" "$@" 2>> "$tmp/log" & sleep .5; }
-running() { pgrep -cxf "$bin/rofinq (.* )?(window|drun|run|power|stdin|theme)( .*)?"; }
+running() { pgrep -cxf "$bin/rofinq (.* )?(window|drun|run|kde|power|stdin|theme)( .*)?"; }
 second() { "$bin/rofinq" windows | sed -n 2p | cut -f3; }
 keys() { "$bin/examples/fakekey" "$@"; sleep .6; }
 shot() { [ -z "$SHOTS" ] || { sleep .3; spectacle -b -n -f -o "$SHOTS/$1.png"; sleep .3; }; }
@@ -113,6 +113,16 @@ check "run starts a program" "Ran 0" "$(current)"
 open run; keys 44 44 19 22 49 57 30 57 48 28; sleep .7 # zzrun a b
 check "run passes typed arguments" "Ran 2" "$(current)"
 check "run remembers both" 2 "$(grep -o zzrun "$tmp/state/rofinq/run-history.json" | wc -l)"
+
+# Stand in for the real programs, which take long to start. They show what they got.
+for name in systemsettings kinfocenter kcmshell6; do
+    printf '#!/bin/bash\nexec kdialog --title "%s $*" --msgbox x\n' $name > "$tmp/bin/$name"; chmod +x "$tmp/bin/$name"
+done
+open kde; shot kde; keys 19 18 32 31 35 23 33 20 28; sleep .7 # redshift
+check "kde finds a page by its keywords" "systemsettings kcm_nightlight" "$(current)"
+open window drun kde; keys 24 25 18 49 34 38; shot kde-combi; keys 28; sleep .7 # opengl
+check "kde opens Info Center in a list with others" "kinfocenter kcm_egl" "$(current)"
+check "kde remembers both" 2 "$(grep -o '"kcm_[a-z]*"' "$tmp/state/rofinq/kde-history.json" | sort -u | wc -l)"
 
 printf '[keys.window]\n"Enter" = "explode"\n' > "$tmp/config/rofinq/config.toml"
 before=$(second)

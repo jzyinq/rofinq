@@ -59,10 +59,11 @@ Every start is a new process:
 | `instance.rs` | Only one open window at a time |
 | `overlay.rs` | Wayland: surfaces, keyboard, mouse, clipboard |
 | `session.rs` | Search text, selection, and what keys do |
-| `modes/` | `window`, `drun`, `run`, `theme`, and `custom` for `stdin` and modes from the config |
+| `modes/` | `window`, `drun`, `run`, `kde`, `theme`, and `custom` for `stdin` and modes from the config |
 | `windows/` | Lists, focuses and closes windows, through KWin, our GNOME extension, Sway or Hyprland |
 | `../gnome-extension/` | That extension. It is part of the program |
 | `desktop.rs`, `launch.rs` | Reads desktop files, starts programs |
+| `kcm.rs` | Reads what KDE's settings plugins say about themselves, for `kde` |
 | `matcher.rs`, `history.rs` | Search ranking, and how often things are used |
 | `config.rs`, `template.rs` | `config.toml`, and placeholders in commands |
 | `css.rs`, `theme.rs` | The CSS subset, finding layouts, colors and themes, `theme preview` |

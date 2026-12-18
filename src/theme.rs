@@ -349,6 +349,7 @@ pub fn preview(look: &str, output: &Path, mode: &str, scale: f32) -> Result<()> 
         "window" => &[("Enter", "Switch"), ("Shift+Delete", "Close")],
         "drun" => &[("Enter", "Launch"), ("Shift+Enter", "Launch in terminal"), ("Ctrl+E", "Edit")],
         modes::THEME => &[("Enter", "Apply")],
+        modes::KDE => &[("Enter", "Open")],
         _ => &[("Enter", "Run"), ("Shift+Enter", "Run in terminal")],
     };
     let view = |query, error, items, selected| View {
@@ -434,6 +435,14 @@ fn sample(mode: &str) -> Vec<Item> {
         ("Kontact", "Personal Information Manager", "kontact"),
         ("Help", "Help Center", "help-browser"),
     ];
+    let pages = [
+        ("Bluetooth", "Manage Bluetooth devices", "preferences-system-bluetooth"),
+        ("Night Light", "Adjust screen color temperature based on time", "redshift-status-on"),
+        ("Shortcuts", "Configure Keyboard Shortcuts", "preferences-desktop-keyboard-shortcut"),
+        ("Colors", "Choose color scheme", "preferences-desktop-color"),
+        ("Screen Edges", "Configure active screen corners and edges", "preferences-desktop"),
+        ("Fonts", "Configure user interface fonts", "preferences-desktop-font"),
+    ];
     let programs = ["htop", "ls", "cargo build --release", "ssh server", "vim", "git", "make"];
     let windows =
         windows.map(|(title, app, icon)| item(["window", "Window"], title, app, icon)).into_iter();
@@ -444,6 +453,10 @@ fn sample(mode: &str) -> Vec<Item> {
         "drun" => apps.collect(),
         "run" => programs
             .map(|program| item(["run", "Command"], program, "Run command", "utilities-terminal"))
+            .into_iter()
+            .collect(),
+        modes::KDE => pages
+            .map(|(title, about, icon)| item([modes::KDE, "Settings"], title, about, icon))
             .into_iter()
             .collect(),
         // As in `rofinq theme colors`, with the one in use first.

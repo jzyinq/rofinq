@@ -80,6 +80,9 @@ Every mode has its own section. These are the defaults:
 "Enter" = "run"
 "Shift+Enter" = "run-in-terminal"
 
+[keys.kde]
+"Enter" = "open"
+
 [keys.theme]
 "Enter" = "apply"
 ```
@@ -125,6 +128,7 @@ without one.
 | `window` | `{title}` `{app_id}` `{pid}` `{id}` (KWin's id for the window) |
 | `drun` | `{name}` `{path}` (of the desktop file) `{id}` (its name without `.desktop`) |
 | `run` | `{command}` |
+| `kde` | `{name}` `{id}` (of the page, such as `kcm_nightlight`) |
 | `theme` | `{kind}` (`layout` or `colors`) `{name}` `{path}` (of your own file, empty for a built-in one) |
 | your own, `stdin` | `{title}` `{subtitle}` `{value}` |
 
@@ -139,6 +143,18 @@ use a shell, and a value always stays a single argument. Two things are up to yo
   starts with `-` could be taken for an option.
 - If you need a shell, never put a placeholder inside the script. Pass it as an
   argument: `sh -c 'echo "$1" >> ~/titles' sh {title}`
+
+## KDE settings
+
+`rofinq kde` lists the pages of System Settings and Info Center, with their descriptions.
+It also finds them by their keywords, such as `resolution` for Display Configuration. To
+have them in one list with everything else, use `rofinq window drun kde`.
+
+rofinq reads what the installed plugins say about themselves, and does not run them. So
+it also shows pages that System Settings hides, such as those for phones. They open in a
+window of their own. Plugins are found in the usual folders of Qt 6, and in those in
+`QT_PLUGIN_PATH`. A page without a readable plugin still shows its name, if it has a
+desktop file.
 
 ## Your own modes
 
@@ -213,11 +229,11 @@ git switch "$branch"
 
 - Every word has to match, in any order.
 - Letters may be spread out (`ffx` finds Firefox). Descriptions and keywords of
-  applications have to contain the words as you type them.
+  applications and settings have to contain the words as you type them.
 - With several modes, the first one comes first, unless something else matches much
   better.
 - A list shows up to 1000 items per mode. Type to find the others.
-- Applications and commands that you use often rank higher. A use counts half as much
+- Applications, commands and settings that you use often rank higher. A use counts half as much
   after two weeks. To start over, delete `~/.local/state/rofinq`.
 
 ## Problems
