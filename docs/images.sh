@@ -51,5 +51,6 @@ for layout in classic compact rounded terminal; do
 done
 web combi classic+breeze-dark combi 220
 web kde classic+breeze-dark kde 220
+web gnome rounded+ubuntu gnome 220
 web run classic+breeze-dark run 220
 web theme classic+breeze-dark theme 220

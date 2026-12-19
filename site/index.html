@@ -147,16 +147,22 @@
               <pre><code>rofinq window drun</code></pre>
             </article>
             <article>
+              <img src="/img/run.webp" width="1260" height="945" loading="lazy" alt="Programs and earlier commands">
+              <h3>run</h3>
+              <p>Any program, with arguments if you like. Shift+Enter runs it in a terminal. Commands that you use often move up.</p>
+              <pre><code>rofinq run</code></pre>
+            </article>
+            <article>
               <img src="/img/kde.webp" width="1260" height="945" loading="lazy" alt="Pages of KDE's System Settings with descriptions">
               <h3>kde</h3>
               <p>Pages of KDE's System Settings and Info Center. It also finds them by keywords, such as <code>resolution</code> for Display Configuration. Needs Plasma.</p>
               <pre><code>rofinq kde</code></pre>
             </article>
             <article>
-              <img src="/img/run.webp" width="1260" height="945" loading="lazy" alt="Programs and earlier commands">
-              <h3>run</h3>
-              <p>Any program, with arguments if you like. Shift+Enter runs it in a terminal. Commands that you use often move up.</p>
-              <pre><code>rofinq run</code></pre>
+              <img src="/img/gnome.webp" width="1260" height="945" loading="lazy" alt="Pages of GNOME's Settings with descriptions">
+              <h3>gnome</h3>
+              <p>Pages of GNOME's Settings, and the settings of Shell extensions. It also finds them by keywords, such as <code>wallpaper</code> for Appearance. Needs GNOME.</p>
+              <pre><code>rofinq gnome</code></pre>
             </article>
             <article>
               <img src="/img/theme.webp" width="1260" height="945" loading="lazy" alt="A list of color schemes">
@@ -344,6 +350,7 @@ subtitle, mode { display: none; }</code></pre>
               <tr><td>drun</td><td><code>launch</code> <code>launch-in-terminal</code></td><td><code>{name}</code> <code>{path}</code> <code>{id}</code></td></tr>
               <tr><td>run</td><td><code>run</code> <code>run-in-terminal</code></td><td><code>{command}</code></td></tr>
               <tr><td>kde</td><td><code>open</code></td><td><code>{name}</code> <code>{id}</code></td></tr>
+              <tr><td>gnome</td><td><code>open</code></td><td><code>{name}</code> <code>{id}</code></td></tr>
               <tr><td>theme</td><td><code>apply</code></td><td><code>{kind}</code> <code>{name}</code> <code>{path}</code></td></tr>
               <tr><td>your own, stdin</td><td><code>run</code> <code>run-in-terminal</code> <code>print</code></td><td><code>{title}</code> <code>{subtitle}</code> <code>{value}</code></td></tr>
             </tbody>
@@ -382,8 +389,10 @@ sudo install -m755 ~/.cargo/bin/rofinq /usr/local/bin/</code></pre>
             </article>
             <article>
               <h3>GNOME</h3>
-              <p>For the window switcher, run this, then log out and in. Add the shortcut under Keyboard, Custom Shortcuts. The extension lets every program read window titles: <a href="https://github.com/jzyinq/rofinq/blob/main/docs/gnome.md">read more first</a>.</p>
+              <p>For the window switcher, run this, then log out and in. The extension lets every program read window titles: <a href="https://github.com/jzyinq/rofinq/blob/main/docs/gnome.md">read more first</a>.</p>
               <pre><code>rofinq install-gnome-extension</code></pre>
+              <p>In Settings, go to Keyboard, then Custom Shortcuts, and add this.</p>
+              <pre><code>rofinq window drun gnome</code></pre>
             </article>
             <article>
               <h3>Sway</h3>
