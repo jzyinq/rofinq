@@ -1,17 +1,16 @@
-# Opens pull requests for newer versions, once a week. All small updates come in one.
 version: 2
 updates:
   - package-ecosystem: cargo
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     groups:
-      small-updates:
-        update-types: [minor, patch]
+      cargo:
+        patterns: ["*"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     groups:
-      actions:
+      github-actions:
         patterns: ["*"]
