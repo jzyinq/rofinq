@@ -1,7 +1,7 @@
 # rofinq
 
 A fast window switcher and application launcher for KDE Plasma, GNOME, Sway and
-Hyprland, themed with CSS.
+Hyprland, themed with CSS. See [rof.inq.pm](https://rof.inq.pm) for a quick tour.
 
 ![Open windows and applications in one list](docs/images/breeze-dark.png)
 
@@ -104,7 +104,8 @@ items = [
 - [Configuration](docs/configuration.md): settings, keys, custom commands and your own modes
 - [GNOME](docs/gnome.md): the extension for the window switcher, and shortcuts
 - [Theming](docs/theming.md): all layouts and colors, and how to make your own
-- [Contributing](CONTRIBUTING.md): how the code is organized and tested
+- [Contributing](CONTRIBUTING.md): how the code is organized and tested, and
+  [how to release](CONTRIBUTING.md#release)
 
 | `rounded` layout, `catppuccin-mocha` colors | `compact`, `gruvbox` | `classic`, `nord` |
 |---|---|---|
