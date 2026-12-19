@@ -349,7 +349,7 @@ pub fn preview(look: &str, output: &Path, mode: &str, scale: f32) -> Result<()> 
         "window" => &[("Enter", "Switch"), ("Shift+Delete", "Close")],
         "drun" => &[("Enter", "Launch"), ("Shift+Enter", "Launch in terminal"), ("Ctrl+E", "Edit")],
         modes::THEME => &[("Enter", "Apply")],
-        modes::KDE => &[("Enter", "Open")],
+        modes::KDE | modes::GNOME => &[("Enter", "Open")],
         _ => &[("Enter", "Run"), ("Shift+Enter", "Run in terminal")],
     };
     let view = |query, error, items, selected| View {
@@ -443,6 +443,26 @@ fn sample(mode: &str) -> Vec<Item> {
         ("Screen Edges", "Configure active screen corners and edges", "preferences-desktop"),
         ("Fonts", "Configure user interface fonts", "preferences-desktop-font"),
     ];
+    let gnome_pages = [
+        (
+            "Appearance",
+            "Change your background image or the UI colors",
+            "preferences-desktop-wallpaper",
+        ),
+        (
+            "Bluetooth",
+            "Turn Bluetooth on and off and connect your devices",
+            "preferences-system-bluetooth",
+        ),
+        ("Sound", "Change sound levels, inputs, outputs, and alert sounds", "audio-volume-high"),
+        (
+            "Keyboard",
+            "Change keyboard shortcuts and typing preferences",
+            "preferences-desktop-keyboard",
+        ),
+        ("Power", "View battery status and change power saving settings", "battery"),
+        ("Printers", "Add printers, view printer jobs and decide how you want to print", "printer"),
+    ];
     let programs = ["htop", "ls", "cargo build --release", "ssh server", "vim", "git", "make"];
     let windows =
         windows.map(|(title, app, icon)| item(["window", "Window"], title, app, icon)).into_iter();
@@ -457,6 +477,10 @@ fn sample(mode: &str) -> Vec<Item> {
             .collect(),
         modes::KDE => pages
             .map(|(title, about, icon)| item([modes::KDE, "Settings"], title, about, icon))
+            .into_iter()
+            .collect(),
+        modes::GNOME => gnome_pages
+            .map(|(title, about, icon)| item([modes::GNOME, "Settings"], title, about, icon))
             .into_iter()
             .collect(),
         // As in `rofinq theme colors`, with the one in use first.

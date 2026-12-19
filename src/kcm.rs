@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result, bail};
 
 use crate::desktop;
+use crate::modes::pages::Page;
 
 /// Where distributions keep the plugins of Qt 6.
 const PLUGIN_DIRS: [&str; 6] = [
@@ -29,30 +30,20 @@ const WIDGETS: &str = "plasma/kcms/systemsettings_qwidgets";
 const INFO_CENTER: &str = "plasma/kcms/kinfocenter";
 const DECORATIONS: &str = "org.kde.kdecoration3.kcm";
 
+/// Opens pages that System Settings does not know, in a window of their own.
+const OWN_WINDOW: &str = "kcmshell6";
+
 /// Far more than any plugin has. It keeps broken files from using up the memory.
 const MAX_SECTION: u64 = 4 << 20;
-
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct Page {
-    /// Such as `kcm_nightlight`.
-    pub id: String,
-    pub name: String,
-    pub description: String,
-    pub icon: String,
-    /// Other text to find the page by: untranslated name, description, keywords.
-    pub search_text: String,
-    pub command: Vec<String>,
-    pub info_center: bool,
-    /// Whether only `kcmshell6` can open it.
-    own_window: bool,
-}
 
 /// Every page that is installed.
 pub fn installed_pages() -> Vec<Page> {
     let locales = desktop::locales();
     // Most pages have one, with only a name, an icon and the command.
-    let mut entries: HashMap<_, _> =
-        desktop::settings_pages().into_iter().map(|app| (app.id.clone(), app)).collect();
+    let mut entries: HashMap<_, _> = desktop::hidden_pages(|id| id.starts_with("kcm_"))
+        .into_iter()
+        .map(|app| (app.id.clone(), app))
+        .collect();
     let mut seen = HashSet::new();
     let mut pages = Vec::new();
     let own = std::env::var_os("QT_PLUGIN_PATH").unwrap_or_default();
@@ -68,7 +59,7 @@ pub fn installed_pages() -> Vec<Page> {
                     seen.insert(id.to_owned());
                     let entry = entries.remove(id).filter(|app| !app.command.is_empty());
                     // It knows which pages System Settings hides, except for these.
-                    if let Some(app) = entry.filter(|_| !page.own_window) {
+                    if let Some(app) = entry.filter(|_| page.command[0] != OWN_WINDOW) {
                         page.command = app.command;
                     }
                     pages.push(page);
@@ -79,15 +70,7 @@ pub fn installed_pages() -> Vec<Page> {
     }
     // A plugin may be elsewhere, or Qt may change how plugins describe themselves.
     let others = entries.into_values();
-    pages.extend(others.map(|app| Page {
-        id: app.id,
-        name: app.name,
-        description: app.description,
-        icon: app.icon,
-        search_text: app.search_text,
-        command: app.command,
-        ..Page::default()
-    }));
+    pages.extend(others.map(Page::from));
     pages
 }
 
@@ -181,10 +164,10 @@ fn page(id: &str, folder: &str, note: &[u8], locales: &[String]) -> Result<Page>
         Some(Value::List(list)) => list.is_empty() || list.contains(&Value::Text("desktop")),
         _ => true,
     };
-    let (program, own_window) = match folder {
-        INFO_CENTER => ("kinfocenter", false),
-        KCMS | SETTINGS | WIDGETS if for_desktop => ("systemsettings", false),
-        _ => ("kcmshell6", true),
+    let program = match folder {
+        INFO_CENTER => "kinfocenter",
+        KCMS | SETTINGS | WIDGETS if for_desktop => "systemsettings",
+        _ => OWN_WINDOW,
     };
     let page = match folder {
         "" | KCMS | SETTINGS | WIDGETS | INFO_CENTER => id.to_owned(),
@@ -204,8 +187,7 @@ fn page(id: &str, folder: &str, note: &[u8], locales: &[String]) -> Result<Page>
         id: id.to_owned(),
         icon: plugin.text("Icon").unwrap_or_default().to_owned(),
         command: vec![program.to_owned(), page],
-        info_center: folder == INFO_CENTER,
-        own_window,
+        label: if folder == INFO_CENTER { "Info" } else { "Settings" },
         name,
         description,
         search_text,
@@ -334,7 +316,7 @@ mod tests {
         };
         let night = read(SETTINGS, "desktop");
         assert_eq!((&*night.name, &*night.description), ("Nocne światło", "Adjust colors"));
-        assert_eq!((&*night.icon, night.info_center), ("moon", false));
+        assert_eq!((&*night.icon, night.label), ("moon", "Settings"));
         assert!(night.search_text.contains("Night Light"));
         assert!(night.search_text.contains("redshift eyes"));
         assert_eq!(night.command, ["systemsettings", "kcm_x"]);

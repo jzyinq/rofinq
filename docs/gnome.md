@@ -6,6 +6,7 @@ rofinq works on GNOME 50, and is tested with Ubuntu 26.04.
 
 | Mode | |
 |---|---|
+| `gnome`, for [GNOME's settings](configuration.md#gnome-settings) | Works right away |
 | `drun`, `run`, `stdin` and [your own](configuration.md#your-own-modes) | Work right away |
 | `window` | Needs the extension below |
 

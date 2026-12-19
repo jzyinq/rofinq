@@ -1,6 +1,7 @@
 mod config;
 mod css;
 mod desktop;
+mod gnome_pages;
 mod history;
 mod icons;
 mod instance;
@@ -36,7 +37,8 @@ usage: rofinq [--prompt <text>] [mode]...
        rofinq windows
        rofinq install-gnome-extension
 
-Modes: window, drun, run, kde, stdin, theme, and your own from config.toml.
+Modes: window, drun, run, kde, gnome, stdin, theme, and your own from
+config.toml.
 Several modes share one list. Without a mode, it is window and drun.";
 
 /// Set for the copy of rofinq that systemd starts.

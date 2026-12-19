@@ -33,9 +33,10 @@ pub fn installed_apps() -> Result<Vec<App>> {
     Ok(read_apps(|_| true)?.into_iter().filter(|app| !app.no_display).collect())
 }
 
-/// The pages of KDE's system settings. Their desktop files are hidden from menus.
-pub fn settings_pages() -> Vec<App> {
-    read_apps(|id| id.starts_with("kcm_")).unwrap_or_default()
+/// Pages of the system settings, by their id. Their desktop files are hidden from menus.
+pub fn hidden_pages(wanted: impl Fn(&str) -> bool) -> Vec<App> {
+    let apps = read_apps(wanted).unwrap_or_default();
+    apps.into_iter().filter(|app| !app.command.is_empty()).collect()
 }
 
 fn read_apps(wanted: impl Fn(&str) -> bool) -> Result<Vec<App>> {
@@ -93,15 +94,19 @@ fn find_icons(
 
 /// Ids and paths of all desktop files. The first file with an id wins, even when
 /// it only hides the others.
-fn desktop_files() -> Result<Vec<(String, PathBuf)>> {
+/// Where programs keep their data, with the user's own folder first.
+pub fn data_dirs() -> Result<Vec<PathBuf>> {
     let mut dirs = vec![xdg_dir("XDG_DATA_HOME", ".local/share")?];
     let system = std::env::var("XDG_DATA_DIRS").unwrap_or_default();
     let system = if system.is_empty() { "/usr/local/share:/usr/share" } else { &system };
     dirs.extend(system.split(':').filter(|d| !d.is_empty()).map(PathBuf::from));
+    Ok(dirs)
+}
 
+fn desktop_files() -> Result<Vec<(String, PathBuf)>> {
     let mut seen = HashSet::new();
     let mut all = Vec::new();
-    for dir in dirs {
+    for dir in data_dirs()? {
         let mut files = BTreeMap::new();
         find_files(&dir.join("applications"), "", 0, &mut files);
         all.extend(files.into_iter().filter(|(id, _)| seen.insert(id.clone())));

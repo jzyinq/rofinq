@@ -306,10 +306,18 @@ impl Renderer {
             }
             Content::Icon(name) => {
                 let size = inner.width.min(inner.height) as u32;
-                let Some(image) = self.icons.get(name, size) else { return };
+                let Some(icon) = self.icons.get(name, size) else { return };
                 let paint = PixmapPaint { opacity, ..Default::default() };
                 let (x, y) = (inner.x as i32, inner.y as i32);
-                pixmap.draw_pixmap(x, y, image.as_ref(), &paint, Transform::identity(), None);
+                let image = icon.image(skia(style.color));
+                pixmap.draw_pixmap(
+                    x,
+                    y,
+                    image.as_ref().as_ref(),
+                    &paint,
+                    Transform::identity(),
+                    None,
+                );
             }
             Content::Text { text, wrap, shaped } => {
                 let fits = shaped.as_ref().filter(|b| text::width(b) <= inner.width);

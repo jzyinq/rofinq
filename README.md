@@ -57,6 +57,7 @@ rofinq window        switch windows
 rofinq drun          launch applications
 rofinq run           run a command, with arguments if you like
 rofinq kde           open a page of KDE's System Settings or Info Center
+rofinq gnome         open a page of GNOME's Settings, or the settings of an extension
 rofinq window drun   several modes in one list, in this order. The default
 rofinq power         your own list, from the config
 ls | rofinq stdin    choose a line, and print it
@@ -123,7 +124,8 @@ See [all layouts and colors](docs/theming.md#layouts).
 | Hyprland 0.57, also tested with 0.54 | Yes | Yes |
 | Others on Wayland | Untested. They may work | No |
 
-`kde` needs KDE Plasma 6, because it lists the settings of Plasma.
+`kde` needs KDE Plasma 6, and `gnome` needs GNOME, because they list the settings of those
+desktops.
 
 ## Limits
 

@@ -83,6 +83,9 @@ Every mode has its own section. These are the defaults:
 [keys.kde]
 "Enter" = "open"
 
+[keys.gnome]
+"Enter" = "open"
+
 [keys.theme]
 "Enter" = "apply"
 ```
@@ -129,6 +132,7 @@ without one.
 | `drun` | `{name}` `{path}` (of the desktop file) `{id}` (its name without `.desktop`) |
 | `run` | `{command}` |
 | `kde` | `{name}` `{id}` (of the page, such as `kcm_nightlight`) |
+| `gnome` | `{name}` `{id}` (of the page, such as `gnome-sound-panel`, or of the extension) |
 | `theme` | `{kind}` (`layout` or `colors`) `{name}` `{path}` (of your own file, empty for a built-in one) |
 | your own, `stdin` | `{title}` `{subtitle}` `{value}` |
 
@@ -155,6 +159,15 @@ it also shows pages that System Settings hides, such as those for phones. They o
 window of their own. Plugins are found in the usual folders of Qt 6, and in those in
 `QT_PLUGIN_PATH`. A page without a readable plugin still shows its name, if it has a
 desktop file.
+
+## GNOME settings
+
+`rofinq gnome` lists the pages of GNOME's Settings, and the settings of every GNOME Shell
+extension that has some. It also finds them by their keywords, such as `wallpaper` for
+Appearance. To have them in one list with everything else, use `rofinq window drun gnome`.
+
+Pages inside of others, such as Night Light in Displays, are not in the list, because GNOME
+does not describe them to other programs.
 
 ## Your own modes
 

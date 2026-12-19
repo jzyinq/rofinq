@@ -1,5 +1,6 @@
 //! Finds icons, following the freedesktop Icon Theme Specification, and draws them.
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
@@ -22,11 +23,32 @@ struct Folder {
     size: u32,
 }
 
+pub struct Icon {
+    image: Pixmap,
+    /// Whether it only has a shape, and takes the color of the text next to it.
+    one_color: bool,
+}
+
+impl Icon {
+    pub fn image(&self, color: tiny_skia::Color) -> Cow<'_, Pixmap> {
+        if !self.one_color {
+            return Cow::Borrowed(&self.image);
+        }
+        let mut image = self.image.clone();
+        for pixel in image.pixels_mut() {
+            let mut color = color;
+            color.apply_opacity(f32::from(pixel.alpha()) / 255.0);
+            *pixel = color.premultiply().to_color_u8();
+        }
+        Cow::Owned(image)
+    }
+}
+
 pub struct Icons {
     theme: Option<String>,
     /// The folders of the theme, then of those it inherits from.
     themes: Option<Vec<Vec<Folder>>>,
-    cache: HashMap<(String, u32), Option<Pixmap>>,
+    cache: HashMap<(String, u32), Option<Icon>>,
 }
 
 impl Icons {
@@ -48,13 +70,15 @@ impl Icons {
             let theme = self.theme.clone().or_else(crate::settings::icon_theme);
             find_themes(&theme.unwrap_or_else(|| "breeze".into()))
         });
-        let images: Vec<Option<Pixmap>> = std::thread::scope(|scope| {
+        let images: Vec<Option<Icon>> = std::thread::scope(|scope| {
             let threads: Vec<_> = wanted
                 .iter()
                 .map(|name| {
                     scope.spawn(move || {
                         let image = find(themes, name, size).and_then(|path| draw(&path, size));
-                        image.or_else(|| draw(&find(themes, FALLBACK, size)?, size))
+                        let one_color = image.is_some() && name.ends_with("-symbolic");
+                        let image = image.or_else(|| draw(&find(themes, FALLBACK, size)?, size))?;
+                        Some(Icon { image, one_color })
                     })
                 })
                 .collect();
@@ -64,7 +88,7 @@ impl Icons {
         self.cache.extend(wanted.into_iter().map(|name| (name, size)).zip(images));
     }
 
-    pub fn get(&self, name: &str, size: u32) -> Option<&Pixmap> {
+    pub fn get(&self, name: &str, size: u32) -> Option<&Icon> {
         self.cache.get(&(name.to_owned(), size))?.as_ref()
     }
 }
@@ -201,4 +225,22 @@ fn halve(image: &Pixmap) -> Option<Pixmap> {
         }
     }
     Some(half)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn colors_symbolic_icons() {
+        let mut image = Pixmap::new(2, 1).unwrap();
+        image.pixels_mut()[0] = tiny_skia::ColorU8::from_rgba(0, 0, 0, 128).premultiply();
+        let white = tiny_skia::Color::WHITE;
+        let alphas = |one_color| {
+            let icon = Icon { image: image.clone(), one_color };
+            icon.image(white).pixels().iter().map(|p| (p.red(), p.alpha())).collect::<Vec<_>>()
+        };
+        assert_eq!(alphas(true), [(128, 128), (0, 0)]);
+        assert_eq!(alphas(false), [(0, 128), (0, 0)]);
+    }
 }

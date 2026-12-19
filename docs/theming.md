@@ -113,10 +113,10 @@ window
 
 - Elements, `*`, lists (`title, subtitle`) and descendants (`row:selected title`).
 - `:selected` for the selected row.
-- `window.drun`, `window.window`, `window.run`, `window.kde` and `window.theme` for one mode, and `window.combi` for
-  several in one list:
+- `window.drun`, `window.window`, `window.run`, `window.kde`, `window.gnome` and
+  `window.theme` for one mode, and `window.combi` for several in one list:
   `window.run icon { display: none; }`. `stdin` and your own modes are classes too
-- `row.window`, `row.drun`, `row.run` and `row.kde` for one kind of row in that list:
+- `row.window`, `row.drun`, `row.run`, `row.kde` and `row.gnome` for one kind of row in that list:
   `row.window title { font-weight: bold; }`
 - `::before` and `::after` with `content: "text"`, on `window`, `input`, `list`, `row`,
   `text`, `legend` and `hint`.

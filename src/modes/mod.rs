@@ -1,6 +1,6 @@
 pub mod custom;
 pub mod drun;
-pub mod kde;
+pub mod pages;
 pub mod run;
 pub mod theme;
 pub mod window;
@@ -11,9 +11,11 @@ use crate::config::Config;
 use crate::history::History;
 use crate::theme::{Kind, Look};
 
-pub const NAMES: [&str; 6] = ["window", "drun", "run", KDE, STDIN, THEME];
+pub const NAMES: [&str; 7] = ["window", "drun", "run", KDE, GNOME, STDIN, THEME];
 /// Opens the settings of KDE Plasma.
 pub const KDE: &str = "kde";
+/// Opens the settings of GNOME and its extensions.
+pub const GNOME: &str = "gnome";
 /// Shows what is piped into rofinq.
 pub const STDIN: &str = "stdin";
 /// Chooses a theme.
@@ -95,7 +97,8 @@ pub fn create(name: &str, request: &Request, config: &Config) -> Result<Box<dyn 
         "window" => Box::new(window::WindowMode::new()?),
         "drun" => Box::new(drun::DrunMode::new()?),
         "run" => Box::new(run::RunMode::new(config)?),
-        KDE => Box::new(kde::KdeMode::new()?),
+        KDE => Box::new(pages::PagesMode::kde()?),
+        GNOME => Box::new(pages::PagesMode::gnome()?),
         STDIN => Box::new(custom::CustomMode::stdin(&request.input)),
         THEME => {
             let kinds = match request.theme_kind {

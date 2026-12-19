@@ -1,30 +1,77 @@
 use anyhow::{Context, Result, bail};
 
-use super::{Item, KDE, Mode, habit_bonus};
+use super::{GNOME, Item, KDE, Mode, habit_bonus};
 use crate::config::Config;
+use crate::desktop::App;
+use crate::gnome_pages;
 use crate::history::History;
 use crate::icons;
-use crate::kcm::{self, Page};
+use crate::kcm;
 use crate::launch::Launch;
 use crate::matcher::Matcher;
 
-/// Opens pages of KDE's System Settings and Info Center.
-pub struct KdeMode {
+/// A page of the desktop's settings.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Page {
+    /// Such as `kcm_nightlight`.
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub icon: String,
+    /// Other text to find the page by: untranslated name, description, keywords.
+    pub search_text: String,
+    pub command: Vec<String>,
+    /// What it is called in a list with several modes.
+    pub label: &'static str,
+}
+
+impl Default for Page {
+    fn default() -> Self {
+        let [id, name, description, icon, search_text] = Default::default();
+        let command = Vec::new();
+        Self { id, name, description, icon, search_text, command, label: "Settings" }
+    }
+}
+
+impl From<App> for Page {
+    fn from(app: App) -> Self {
+        Self {
+            id: app.id,
+            name: app.name,
+            description: app.description,
+            icon: app.icon,
+            search_text: app.search_text,
+            command: app.command,
+            ..Self::default()
+        }
+    }
+}
+
+/// Opens the settings of KDE Plasma or GNOME.
+pub struct PagesMode {
+    name: &'static str,
     /// Most used first, then by name.
     pages: Vec<Page>,
     history: History,
 }
 
-impl KdeMode {
-    pub fn new() -> Result<Self> {
-        let history = History::load(KDE)?;
-        let mut pages = kcm::installed_pages();
+impl PagesMode {
+    pub fn kde() -> Result<Self> {
+        Self::new(KDE, "KDE Plasma", kcm::installed_pages())
+    }
+
+    pub fn gnome() -> Result<Self> {
+        Self::new(GNOME, "GNOME", gnome_pages::installed_pages())
+    }
+
+    fn new(name: &'static str, desktop: &str, mut pages: Vec<Page>) -> Result<Self> {
+        let history = History::load(name)?;
         if pages.is_empty() {
-            bail!("found no settings of KDE Plasma, which the mode {KDE:?} shows");
+            bail!("found no settings of {desktop}, which the mode {name:?} shows");
         }
         pages.sort_by_cached_key(|page| page.name.to_lowercase());
         pages.sort_by(|a, b| history.score(&b.id).total_cmp(&history.score(&a.id)));
-        Ok(Self { pages, history })
+        Ok(Self { name, pages, history })
     }
 
     fn page(&self, id: &str) -> Result<&Page> {
@@ -32,9 +79,9 @@ impl KdeMode {
     }
 }
 
-impl Mode for KdeMode {
+impl Mode for PagesMode {
     fn name(&self) -> &str {
-        KDE
+        self.name
     }
 
     fn prompt(&self) -> &str {
@@ -72,8 +119,8 @@ impl Mode for KdeMode {
             .into_iter()
             .map(|(score, page)| {
                 let item = Item {
-                    mode: KDE.to_owned(),
-                    label: if page.info_center { "Info" } else { "Settings" }.to_owned(),
+                    mode: self.name.to_owned(),
+                    label: page.label.to_owned(),
                     id: page.id.clone(),
                     title: page.name.clone(),
                     subtitle: page.description.clone(),

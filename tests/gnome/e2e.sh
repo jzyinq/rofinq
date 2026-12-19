@@ -27,6 +27,7 @@ bind() { # name, key, command
 bind window '<Super>u' 'ROFINQ_TIMING=1 rofinq window'
 bind drun '<Super>j' 'ROFINQ_TIMING=1 rofinq drun'
 bind both '<Super>k' 'ROFINQ_TIMING=1 rofinq window drun'
+bind gnome '<Super>i' 'ROFINQ_TIMING=1 rofinq gnome'
 bind pick '<Super>y' '(printf "apple\nbanana\n" | rofinq stdin; echo "exit $?") > /tmp/picked'
 gsettings set $keys custom-keybindings "[${all#, }]"
 mkdir -p ~/.local/share/applications
@@ -97,6 +98,13 @@ check "a launched application gets the focus" Probe "$(current)"
 keys meta_l+k; shot both; keys p r o b e ret
 check "window and drun together" "Probe" "$(current)"
 check "and it was not started twice" 1 "$(windows | grep -c Probe)"
+
+keys meta_l+i; shot gnome; keys w a l l p a p e r ret; sleep 2
+settings() { run 'pgrep -af "^/usr/bin/gnome-control-center"' | cut -d/ -f4-; }
+check "gnome finds a page by its keywords" "gnome-control-center background" "$(settings)"
+run pkill -x gnome-control-c; sleep 1
+keys meta_l+i; keys u b u n t u spc d o c k ret; sleep 3; shot gnome-extension
+check "gnome opens the settings of an extension" "Ubuntu Dock" "$(current)"
 
 vm ssh cat /tmp/log | grep -E 'shown|rror|panic' | sed 's/^/      /'
 exit $failed
