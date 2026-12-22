@@ -27,6 +27,8 @@ pub struct Config {
     pub theme: Option<String>,
     /// Plasma's icon theme if not set.
     pub icon_theme: Option<String>,
+    /// The screen height that sizes are made for. Everything grows on taller screens.
+    scale_from_height: Option<u32>,
     /// Command that runs its arguments in a terminal, such as `["konsole", "-e"]`.
     pub terminal: Option<Vec<String>>,
     /// Directories to search for programs, besides the session's `$PATH`.
@@ -44,6 +46,7 @@ impl Default for Config {
             colors: None,
             theme: None,
             icon_theme: None,
+            scale_from_height: None,
             terminal: None,
             extra_path: vec!["~/.local/bin".into()],
             modes: BTreeMap::new(),
@@ -93,6 +96,9 @@ impl Config {
         if config.terminal.as_ref().is_some_and(Vec::is_empty) {
             bail!("`terminal` is empty");
         }
+        if config.scale_from_height == Some(0) {
+            bail!("`scale_from_height` is 0, use the height of a screen, such as 1080");
+        }
         for (name, settings) in &config.modes {
             let is_plain = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-';
             if !name.starts_with(|c: char| c.is_ascii_lowercase()) || !name.chars().all(is_plain) {
@@ -137,6 +143,13 @@ impl Config {
             };
         }
         Ok(keys)
+    }
+
+    /// How much larger to draw on a screen of this logical size.
+    pub fn zoom(&self, (width, height): (u32, u32)) -> f32 {
+        // The shorter side, so that the window still fits on an upright screen.
+        self.scale_from_height
+            .map_or(1.0, |from| (width.min(height) as f32 / from as f32).clamp(1.0, 4.0))
     }
 
     /// `$PATH` followed by the configured extra directories.
@@ -349,6 +362,19 @@ mod tests {
         assert_eq!(normalize_key("f5").unwrap(), "F5");
         for bad in ["x", "Shift+x", "Hyper+Enter", "F13", "", "Ctrl+"] {
             assert!(normalize_key(bad).is_err(), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn zooms_on_taller_screens() {
+        let config = Config::parse("scale_from_height = 960").unwrap();
+        assert_eq!(config.zoom((3440, 1440)), 1.5);
+        assert_eq!(config.zoom((1440, 3440)), 1.5);
+        assert_eq!(config.zoom((1536, 960)), 1.0);
+        assert_eq!(config.zoom((1280, 720)), 1.0);
+        assert_eq!(Config::default().zoom((3440, 1440)), 1.0);
+        for bad in ["0", "-1", "\"960\""] {
+            assert!(Config::parse(&format!("scale_from_height = {bad}")).is_err(), "{bad}");
         }
     }
 

@@ -119,6 +119,11 @@ impl Session {
             (!all.is_empty()).then(|| all.iter().map(|e| e.as_str()).collect::<Vec<_>>().join(" "));
     }
 
+    /// How much larger to draw on a screen of this logical size.
+    pub fn zoom(&self, screen: (u32, u32)) -> f32 {
+        self.config.zoom(screen)
+    }
+
     pub fn view(&self) -> View<'_> {
         let (mode, prompt) = match &self.sources[..] {
             [source] => (source.mode.name(), source.mode.prompt()),

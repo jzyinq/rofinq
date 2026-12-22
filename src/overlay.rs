@@ -271,7 +271,9 @@ impl Overlay {
         let scale = self.scale;
         let screen =
             ((width as f32 * scale).round() as u32, (height as f32 * scale).round() as u32);
-        let frame = self.renderer.render(&self.session.view(), screen, scale);
+        // Only the drawing is larger. Surfaces and clicks still use the display's scale.
+        let zoom = self.session.zoom((width, height));
+        let frame = self.renderer.render(&self.session.view(), screen, scale * zoom);
         let step = Instant::now();
         (self.session.first, self.session.page) = (frame.first, frame.page);
         self.session.columns = frame.columns;

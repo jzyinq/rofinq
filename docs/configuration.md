@@ -62,6 +62,7 @@ These go at the top of the file, above any `[keys…]` section.
 | `colors` | `"breeze-dark"` | See [all of them](theming.md#colors). Or your own in `~/.config/rofinq/colors/`, or a path |
 | `theme` | none | [Your own CSS](theming.md#your-own) on top of the layout and colors: a file in `~/.config/rofinq/themes/` without `.css`, or a path. `rofinq theme` sets the other two for you |
 | `icon_theme` | your desktop's | The folder name of an icon theme |
+| `scale_from_height` | none | Makes everything larger on big screens. Set it to the height of a screen where the size is right, such as `1080`: one of 1440 then shows everything 1.33 times as large. Smaller screens do not change. It is the height after your desktop's scaling, or the width if the screen is upright |
 | `terminal` | the first one found | The command that runs something in a terminal, such as `["konsole", "--hold", "-e"]` |
 | `extra_path` | `["~/.local/bin"]` | Folders to search for programs, in addition to `$PATH` |
 
