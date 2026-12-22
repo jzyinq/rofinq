@@ -70,6 +70,7 @@ Every start is a new process:
 | `css.rs`, `theme.rs` | The CSS subset, finding layouts, colors and themes, `theme preview` |
 | `render.rs`, `text.rs`, `icons.rs` | Layout and drawing, fonts, icon themes |
 | `settings.rs` | The font and icons of the desktop |
+| `../packaging/` | What is in the `.deb` and `.rpm` packages |
 | `site/` | The website, rof.inq.pm: plain HTML without a build step. `docs/images.sh` draws its pictures |
 
 ## Rules
@@ -99,6 +100,7 @@ Every start is a new process:
    git push origin main v1.2.3
    ```
 
-GitHub then builds rofinq and publishes a release with the download. A tag such as
+GitHub then builds rofinq and publishes a release with a `.deb`, a `.rpm` and a `.tar.gz`.
+`packaging/nfpm.yaml` says what is in the packages. A tag such as
 `v1.2.3-beta.1` becomes a pre-release. To try the build without a release, start the
 Release workflow by hand on the Actions page.

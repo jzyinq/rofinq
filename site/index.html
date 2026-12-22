@@ -367,8 +367,9 @@ subtitle, mode { display: none; }</code></pre>
           <div class="grid two">
             <article>
               <h3>Download</h3>
-              <p>Unpack the <code>.tar.gz</code> from the <a href="https://github.com/jzyinq/rofinq/releases/latest">latest release</a>, and run this in its folder. It is built for x86_64 and needs glibc 2.39 or newer.</p>
-              <pre><code>sudo install -m755 rofinq /usr/local/bin/</code></pre>
+              <p>Get the <code>.deb</code> or <code>.rpm</code> from the <a href="https://github.com/jzyinq/rofinq/releases/latest">latest release</a>, and install it. It is built for x86_64 and needs glibc 2.39 or newer. For other systems, there is a <a href="https://github.com/jzyinq/rofinq#install"><code>.tar.gz</code></a>.</p>
+              <pre><code>sudo apt install ./rofinq-*.deb
+sudo dnf install ./rofinq-*.rpm</code></pre>
             </article>
             <article>
               <h3>Or build it</h3>

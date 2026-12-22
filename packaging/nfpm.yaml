@@ -1,0 +1,61 @@
+# The .deb and .rpm packages. The Release workflow builds them with nfpm:
+#
+#   VERSION=1.2.3 nfpm package --config packaging/nfpm.yaml --packager deb --target rofinq.deb
+#
+# It needs target/release/rofinq. After a change to the libraries that rofinq
+# links to, update `depends`: readelf -d target/release/rofinq | grep NEEDED
+name: rofinq
+arch: amd64
+version: ${VERSION}
+release: 1
+maintainer: jzyinq <jzyinq@users.noreply.github.com>
+description: |-
+  Fast window switcher and application launcher
+  For KDE Plasma, GNOME, Sway and Hyprland on Wayland, themed with CSS.
+homepage: https://rof.inq.pm
+license: MIT
+section: utils
+priority: optional
+
+contents:
+  - src: target/release/rofinq
+    dst: /usr/bin/rofinq
+    file_info: { mode: 0755 }
+  - src: README.md
+    dst: /usr/share/doc/rofinq/README.md
+    file_info: { mode: 0644 }
+  - src: docs/*.md
+    dst: /usr/share/doc/rofinq/docs/
+    file_info: { mode: 0644 }
+  - src: contrib/meta-key.sh
+    dst: /usr/share/doc/rofinq/contrib/meta-key.sh
+    file_info: { mode: 0755 }
+  - src: LICENSE
+    dst: /usr/share/doc/rofinq/copyright
+    file_info: { mode: 0644 }
+    packager: deb
+  - src: LICENSE
+    dst: /usr/share/licenses/rofinq/LICENSE
+    type: license
+    file_info: { mode: 0644 }
+    packager: rpm
+
+# notify-send shows errors after a shortcut, when nobody sees stderr.
+overrides:
+  deb:
+    depends:
+      - libc6 (>= 2.39)
+      - libgcc-s1
+      - libfontconfig1
+      - libxkbcommon0
+    recommends:
+      - libnotify-bin
+  rpm:
+    # Library names instead of packages, because Fedora and openSUSE name those differently.
+    depends:
+      - libc.so.6(GLIBC_2.39)(64bit)
+      - libgcc_s.so.1()(64bit)
+      - libfontconfig.so.1()(64bit)
+      - libxkbcommon.so.0()(64bit)
+    recommends:
+      - /usr/bin/notify-send

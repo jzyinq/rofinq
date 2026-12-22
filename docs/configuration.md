@@ -29,6 +29,8 @@ contrib/meta-key.sh on
 contrib/meta-key.sh off
 ```
 
+The `.deb` and `.rpm` packages put it in `/usr/share/doc/rofinq/contrib/`.
+
 `off` gives the launcher its default keys, Meta and Alt+F1. It does not touch a shortcut
 that you made in System Settings, so use one way or the other.
 
