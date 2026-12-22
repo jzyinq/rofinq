@@ -27,16 +27,32 @@ jobs:
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       - run: cargo test --locked
       - run: cargo build --release --locked
+      - name: Install nfpm
+        env:
+          NFPM_VERSION: 2.49.2
+          NFPM_SHA256: 494554fc9105c0bcea5c5e8e6cb9b4ac155ff5b22f27501c9e9e8d8803ca1c15
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/nfpm.tar.gz" "https://github.com/goreleaser/nfpm/releases/download/v$NFPM_VERSION/nfpm_${NFPM_VERSION}_Linux_x86_64.tar.gz"
+          echo "$NFPM_SHA256  $RUNNER_TEMP/nfpm.tar.gz" | sha256sum -c
+          sudo tar -xzf "$RUNNER_TEMP/nfpm.tar.gz" -C /usr/local/bin nfpm
       - name: Package
         run: |
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
           name=rofinq-$version-x86_64-linux
           mkdir -p "dist/$name"
           cp -r target/release/rofinq README.md LICENSE contrib docs themes "dist/$name"
+          for type in deb rpm; do
+            VERSION=$version nfpm package --config packaging/nfpm.yaml --packager $type --target "dist/$name.$type"
+          done
           cd dist
           tar -czf "$name.tar.gz" "$name"
-          sha256sum "$name.tar.gz" > "$name.tar.gz.sha256"
           rm -r "$name"
+          for file in *; do sha256sum "$file" > "$file.sha256"; done
+      - name: Check that the packages install
+        run: |
+          sudo apt-get install -y ./dist/*.deb
+          /usr/bin/rofinq --version
+          docker run --rm -v "$PWD/dist:/dist:ro" fedora:latest sh -c 'dnf install -y /dist/*.rpm && rofinq --version'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rofinq

@@ -26,9 +26,21 @@ configuration with it.
 You need Plasma 6, GNOME 50 as in Ubuntu 26.04, Sway or Hyprland, on Wayland.
 fontconfig and libxkbcommon are usually there already.
 
-**Download:** get the `.tar.gz` from the
-[releases](https://github.com/jzyinq/rofinq/releases), unpack it, and run this in its
-folder. It is built for x86_64 and needs glibc 2.39 or newer.
+**Download** a package from the
+[releases](https://github.com/jzyinq/rofinq/releases), and run the line for your system
+in the folder where it is. The packages are for x86_64 and need glibc 2.39 or newer, as in
+Ubuntu 24.04, Debian 13 and Fedora 40.
+
+```
+sudo apt install ./rofinq-*.deb                          # Ubuntu, Debian
+sudo dnf install ./rofinq-*.rpm                          # Fedora
+sudo zypper install --allow-unsigned-rpm ./rofinq-*.rpm  # openSUSE
+```
+
+If you installed rofinq by hand before, remove that one with
+`sudo rm /usr/local/bin/rofinq`. Otherwise it hides the package.
+
+**On other systems,** get the `.tar.gz`, unpack it, and run this in its folder:
 
 ```
 sudo install -m755 rofinq /usr/local/bin/
@@ -41,8 +53,8 @@ cargo install --locked --git https://github.com/jzyinq/rofinq
 sudo install -m755 ~/.cargo/bin/rofinq /usr/local/bin/
 ```
 
-Shortcuts do not look for programs in your home folder, so `/usr/local/bin` is the place
-where they find it.
+Shortcuts do not look for programs in your home folder, but they find those in
+`/usr/local/bin`.
 
 Then give it a key. On **GNOME**, see [its own page](docs/gnome.md). On **Plasma**, in **System Settings > Keyboard > Shortcuts**, choose
 **Add New > Command or Script**, and enter a command such as
